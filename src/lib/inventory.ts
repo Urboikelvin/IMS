@@ -170,18 +170,6 @@ export async function fetchUsersWithRoles(): Promise<UserWithRole[]> {
   });
 }
 
-export async function logAudit(action: string, entity: string, entityId: string | null, details: unknown) {
-  const { data: userData } = await supabase.auth.getUser();
-  if (!userData.user) return;
-  await supabase.from("audit_log").insert({
-    user_id: userData.user.id,
-    action,
-    entity,
-    entity_id: entityId,
-    details: details as never,
-  });
-}
-
 export function isLowStock(item: Item) {
   return item.current_balance <= item.reorder_threshold;
 }

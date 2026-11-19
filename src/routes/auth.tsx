@@ -3,6 +3,8 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Field, SubmitButton, TextInput } from "@/components/inventory-ui";
+import { PasswordForm } from "@/components/PasswordForm";
+import { setOwnPassword } from "@/lib/account";
 import { APP_NAME, APP_TAGLINE } from "@/lib/brand";
 
 export const Route = createFileRoute("/auth")({
@@ -19,19 +21,49 @@ export const Route = createFileRoute("/auth")({
   component: AuthPage,
 });
 
+type Mode = "signin" | "forgot" | "recovery";
+
+/** True when the page was opened from a "reset your password" email link. */
+function openedFromResetLink() {
+  if (typeof window === "undefined") return false;
+  return /type=recovery/.test(window.location.hash) || new URLSearchParams(window.location.search).has("code");
+}
+
 function AuthPage() {
   const navigate = useNavigate();
+  const [mode, setMode] = useState<Mode>("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
+  const [resetSent, setResetSent] = useState(false);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      if (data.session) navigate({ to: "/", replace: true });
+    const fromResetLink = openedFromResetLink();
+
+    // A link that has expired or was already used arrives with an error in the address.
+    if (/error_code=otp_expired|error=access_denied/.test(window.location.hash)) {
+      toast.error("That reset link has expired or was already used. Request a new one.");
+      setMode("forgot");
+    } else if (fromResetLink) {
+      setMode("recovery");
+    }
+
+    const { data } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "PASSWORD_RECOVERY") setMode("recovery");
     });
+
+    // Signed-in visitors go straight to the app, EXCEPT when they have just
+    // clicked a reset link (that signs them in, and they still need to choose
+    // a new password here).
+    if (!fromResetLink) {
+      supabase.auth.getSession().then(({ data: sessionData }) => {
+        if (sessionData.session) navigate({ to: "/", replace: true });
+      });
+    }
+    return () => data.subscription.unsubscribe();
   }, [navigate]);
 
-  async function submit(event: React.FormEvent) {
+  async function signIn(event: React.FormEvent) {
     event.preventDefault();
     if (!email.trim() || !password) {
       toast.error("Enter your email and password.");
@@ -49,6 +81,34 @@ function AuthPage() {
     }
   }
 
+  async function sendReset(event: React.FormEvent) {
+    event.preventDefault();
+    if (!email.trim()) {
+      toast.error("Enter your email address.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+        redirectTo: `${window.location.origin}/auth`,
+      });
+      // Show the same message whether or not the address has an account, so
+      // this form can't be used to find out who is registered. Only a delivery
+      // problem (e.g. too many requests) is worth telling the person about.
+      if (error && /rate|limit|too many/i.test(error.message)) throw error;
+      setResetSent(true);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not send the email. Try again in a few minutes.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function backToSignIn() {
+    setMode("signin");
+    setResetSent(false);
+  }
+
   return (
     <main className="grid min-h-screen place-items-center bg-background px-4 py-12">
       <div className="w-full max-w-md">
@@ -63,28 +123,91 @@ function AuthPage() {
         </div>
 
         <section className="panel p-6">
-          <h1 className="text-xl font-bold">Sign in</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Use your work email to access the system.</p>
+          {mode === "signin" ? (
+            <>
+              <h1 className="text-xl font-bold">Sign in</h1>
+              <p className="mt-1 text-sm text-muted-foreground">Use your work email to access the system.</p>
 
-          <form onSubmit={submit} className="mt-6 flex flex-col gap-4">
-            <Field label="Email">
-              <TextInput type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="username" />
-            </Field>
-            <Field label="Password">
-              <TextInput
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                autoComplete="current-password"
+              <form onSubmit={signIn} className="mt-6 flex flex-col gap-4">
+                <Field label="Email">
+                  <TextInput type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="username" />
+                </Field>
+                <Field label="Password">
+                  <TextInput
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    required
+                    autoComplete="current-password"
+                  />
+                </Field>
+                <SubmitButton disabled={busy}>{busy ? "Please wait…" : "Sign In"}</SubmitButton>
+              </form>
+
+              <button
+                type="button"
+                onClick={() => setMode("forgot")}
+                className="mt-4 w-full text-center text-sm font-semibold text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                Forgot your password?
+              </button>
+              <p className="mt-4 text-center text-xs text-muted-foreground">
+                Accounts are created by your organization's administrator. Need access? Ask them to add you.
+              </p>
+            </>
+          ) : null}
+
+          {mode === "forgot" ? (
+            <>
+              <h1 className="text-xl font-bold">Reset your password</h1>
+              {resetSent ? (
+                <>
+                  <p role="status" className="mt-3 rounded-lg bg-secondary px-4 py-3 text-sm">
+                    If there's an account for <strong>{email.trim()}</strong>, we've sent a link to reset the password. It may take a minute to arrive. Check your spam folder too.
+                  </p>
+                  <button type="button" onClick={backToSignIn} className="mt-5 w-full text-center text-sm font-semibold text-accent">
+                    Back to sign in
+                  </button>
+                </>
+              ) : (
+                <>
+                  <p className="mt-1 text-sm text-muted-foreground">Enter your work email and we'll send you a link to choose a new password.</p>
+                  <form onSubmit={sendReset} className="mt-6 flex flex-col gap-4">
+                    <Field label="Email">
+                      <TextInput type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="username" />
+                    </Field>
+                    <SubmitButton disabled={busy}>{busy ? "Sending…" : "Send reset link"}</SubmitButton>
+                  </form>
+                  <button type="button" onClick={backToSignIn} className="mt-4 w-full text-center text-sm font-semibold text-muted-foreground">
+                    Back to sign in
+                  </button>
+                </>
+              )}
+            </>
+          ) : null}
+
+          {mode === "recovery" ? (
+            <>
+              <h1 className="text-xl font-bold">Choose a new password</h1>
+              <p className="mt-1 mb-6 text-sm text-muted-foreground">Pick a password only you know.</p>
+              <PasswordForm
+                submitLabel="Save password"
+                onSubmit={async (newPassword) => {
+                  try {
+                    await setOwnPassword(newPassword);
+                  } catch (error) {
+                    // No session means the link was already used or has expired.
+                    if (error instanceof Error && /session/i.test(error.message)) {
+                      throw new Error("This reset link has expired or was already used. Request a new one.");
+                    }
+                    throw error;
+                  }
+                  toast.success("Password updated. You're signed in.");
+                  navigate({ to: "/", replace: true });
+                }}
               />
-            </Field>
-            <SubmitButton disabled={busy}>{busy ? "Please wait…" : "Sign In"}</SubmitButton>
-          </form>
-
-          <p className="mt-5 text-center text-xs text-muted-foreground">
-            Accounts are created by your organization's administrator. Need access? Ask them to add you.
-          </p>
+            </>
+          ) : null}
         </section>
       </div>
     </main>

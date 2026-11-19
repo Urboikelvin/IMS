@@ -5,8 +5,9 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { RequireRole } from "@/components/RequireRole";
 import { DataTable, EmptyRow, Field, Panel, SelectInput, SubmitButton, Tag, TextInput } from "@/components/inventory-ui";
-import { errorMessage, fetchUsersWithRoles, logAudit, type UserWithRole } from "@/lib/inventory";
-import { useDepartments, type AppRole } from "@/hooks/use-session";
+import { errorMessage, fetchUsersWithRoles, type UserWithRole } from "@/lib/inventory";
+import { useDepartments, useRole, type AppRole } from "@/hooks/use-session";
+import { assignableRoles, canManageRole, MIN_PASSWORD_LENGTH, passwordProblem } from "@/lib/roles";
 import { createUserFn, removeUserFn } from "@/integrations/supabase/user-admin";
 import { APP_NAME } from "@/lib/brand";
 
@@ -44,8 +45,6 @@ const roleLabel: Record<AppRole, string> = {
   staff: "Staff",
 };
 
-const ALL_ROLES: AppRole[] = ["staff", "admin", "head_staff", "super_admin"];
-
 function needsDepartment(role: AppRole) {
   return role === "admin" || role === "staff";
 }
@@ -55,6 +54,10 @@ const emptyForm = { name: "", email: "", password: "", role: "staff" as AppRole,
 function UsersPage() {
   const queryClient = useQueryClient();
   const departments = useDepartments();
+  // What this person may grant or change: Super Admin everything, Head Staff
+  // Admin and Staff only. The database and server enforce the same rule.
+  const { role: myRole } = useRole();
+  const roleChoices = assignableRoles(myRole);
   const { data: currentUser } = useQuery({
     queryKey: ["current-user-id"],
     queryFn: async () => (await supabase.auth.getUser()).data.user?.id ?? null,
@@ -69,10 +72,9 @@ function UsersPage() {
 
   const createUser = useMutation({
     mutationFn: async () => {
-      const result = await createUserFn({
+      await createUserFn({
         data: { name: form.name, email: form.email, password: form.password, role: form.role, departmentId: form.departmentId || null },
       });
-      await logAudit("user.create", "user_roles", result.id, { role: form.role, email: result.email });
     },
     onSuccess: () => {
       toast.success("User created.");
@@ -88,7 +90,6 @@ function UsersPage() {
         .from("user_roles")
         .upsert({ user_id: userId, role, department_id: departmentId }, { onConflict: "user_id" });
       if (error) throw error;
-      await logAudit("user.role_change", "user_roles", userId, { role, departmentId });
     },
     onSuccess: (_data, variables) => {
       toast.success("Access updated.");
@@ -105,7 +106,6 @@ function UsersPage() {
   const removeUser = useMutation({
     mutationFn: async (userId: string) => {
       await removeUserFn({ data: { userId } });
-      await logAudit("user.remove", "user_roles", userId, null);
     },
     onSuccess: () => {
       toast.success("User removed.");
@@ -117,7 +117,8 @@ function UsersPage() {
   function submit(event: React.FormEvent) {
     event.preventDefault();
     if (!form.email.trim()) return toast.error("Email is required.");
-    if (form.password.length < 8) return toast.error("Password must be at least 8 characters.");
+    const passwordIssue = passwordProblem(form.password, form.email);
+    if (passwordIssue) return toast.error(passwordIssue);
     if (needsDepartment(form.role) && !form.departmentId) return toast.error("Choose a department for this role.");
     createUser.mutate();
   }
@@ -170,16 +171,20 @@ function UsersPage() {
                 type="password"
                 value={form.password}
                 onChange={(e) => setForm({ ...form, password: e.target.value })}
-                minLength={8}
+                minLength={MIN_PASSWORD_LENGTH}
+                autoComplete="new-password"
                 required
               />
             </Field>
+            <p className="-mt-2 text-xs text-muted-foreground">
+              They'll be asked to choose their own password the first time they sign in.
+            </p>
             <Field label="Role">
               <SelectInput
                 value={form.role}
                 onChange={(e) => setForm({ ...form, role: e.target.value as AppRole, departmentId: needsDepartment(e.target.value as AppRole) ? form.departmentId : "" })}
               >
-                {ALL_ROLES.map((role) => (
+                {roleChoices.map((role) => (
                   <option key={role} value={role}>
                     {roleLabel[role]}
                   </option>
@@ -213,6 +218,8 @@ function UsersPage() {
                 const edit = editsFor(user);
                 const dirty = rowEdits[user.id] !== undefined;
                 const isSelf = user.id === currentUser;
+                // Read-only when it's you, or a role your own role isn't allowed to manage.
+                const readOnly = isSelf || (user.role !== null && !canManageRole(myRole, user.role));
                 return (
                   <tr key={user.id}>
                     <td className="px-6 py-3 font-medium">
@@ -221,7 +228,7 @@ function UsersPage() {
                     </td>
                     <td className="px-6 py-3 text-muted-foreground">{user.email}</td>
                     <td className="px-6 py-3">
-                      {isSelf ? (
+                      {readOnly ? (
                         <Tag tone={user.role ? roleTone[user.role] : "warn"}>{user.role ? roleLabel[user.role] : "Pending"}</Tag>
                       ) : (
                         <SelectInput
@@ -229,7 +236,7 @@ function UsersPage() {
                           onChange={(e) => setEdit(user, { role: e.target.value as AppRole })}
                           className="h-9 w-auto"
                         >
-                          {ALL_ROLES.map((role) => (
+                          {roleChoices.map((role) => (
                             <option key={role} value={role}>
                               {roleLabel[role]}
                             </option>
@@ -238,7 +245,7 @@ function UsersPage() {
                       )}
                     </td>
                     <td className="px-6 py-3">
-                      {isSelf ? (
+                      {readOnly ? (
                         <span className="text-muted-foreground">{user.department_id ? departmentName.get(user.department_id) ?? "—" : "—"}</span>
                       ) : needsDepartment(edit.role) ? (
                         <SelectInput
@@ -259,12 +266,12 @@ function UsersPage() {
                     </td>
                     <td className="px-6 py-3 text-right">
                       <div className="flex justify-end gap-3 text-xs font-semibold uppercase">
-                        {!isSelf && dirty ? (
+                        {!readOnly && dirty ? (
                           <button onClick={() => apply(user)} disabled={assignRole.isPending} className="text-accent disabled:opacity-50">
                             Apply
                           </button>
                         ) : null}
-                        {!isSelf ? (
+                        {!readOnly ? (
                           <button
                             onClick={() => {
                               if (confirm(`Remove ${user.name || user.email}? They will lose access immediately.`)) {

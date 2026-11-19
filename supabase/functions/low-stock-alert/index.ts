@@ -22,7 +22,7 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
 
   const expectedSecret = Deno.env.get("LOW_STOCK_HOOK_SECRET") ?? "";
-  if (!expectedSecret || (req.headers.get("x-hook-secret") ?? "") !== expectedSecret) {
+  if (!expectedSecret || !safeEqual(req.headers.get("x-hook-secret") ?? "", expectedSecret)) {
     return new Response("Unauthorized", { status: 401 });
   }
 
@@ -99,11 +99,11 @@ Deno.serve(async (req: Request) => {
         </tr>
         <tr>
           <td style="padding:8px 0; color:#888;">Current quantity</td>
-          <td style="padding:8px 0; font-weight:bold; color:#dc2626;">${current_balance} ${unitText}</td>
+          <td style="padding:8px 0; font-weight:bold; color:#dc2626;">${escapeHtml(String(current_balance))} ${unitText}</td>
         </tr>
         <tr>
           <td style="padding:8px 0; color:#888;">Reorder threshold</td>
-          <td style="padding:8px 0;">${reorder_threshold} ${unitText}</td>
+          <td style="padding:8px 0;">${escapeHtml(String(reorder_threshold))} ${unitText}</td>
         </tr>
       </table>
       <p style="margin-top:24px; color:#555; font-size:14px;">
@@ -134,6 +134,18 @@ Deno.serve(async (req: Request) => {
     headers: { "Content-Type": "application/json" },
   });
 });
+
+/** Compares two secrets without leaking, through timing, how many leading characters matched. */
+function safeEqual(a: string, b: string): boolean {
+  const enc = new TextEncoder();
+  const x = enc.encode(a);
+  const y = enc.encode(b);
+  let diff = x.length ^ y.length;
+  for (let i = 0; i < Math.max(x.length, y.length); i += 1) {
+    diff |= (x[i] ?? 0) ^ (y[i] ?? 0);
+  }
+  return diff === 0;
+}
 
 function escapeHtml(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");

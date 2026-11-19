@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { RequireAuth } from "@/components/RequireAuth";
 import { DataTable, EmptyRow, Field, Panel, SelectInput, SubmitButton, TextInput } from "@/components/inventory-ui";
-import { errorMessage, fetchItems, fetchStockIn, localDateString, logAudit } from "@/lib/inventory";
+import { errorMessage, fetchItems, fetchStockIn, localDateString } from "@/lib/inventory";
 import { APP_NAME } from "@/lib/brand";
 
 export const Route = createFileRoute("/stock-in")({
@@ -45,7 +45,7 @@ function StockInPage() {
   const mutation = useMutation({
     mutationFn: async () => {
       const { data: userData } = await supabase.auth.getUser();
-      const { data, error } = await supabase
+      const { error } = await supabase
         .from("stock_in")
         .insert({
           item_id: itemId,
@@ -55,11 +55,8 @@ function StockInPage() {
           supplier: supplier.trim() || null,
           notes: notes.trim() || null,
           logged_by: userData.user?.id ?? null,
-        })
-        .select("id")
-        .single();
+        });
       if (error) throw error;
-      await logAudit("stock_in.create", "stock_in", data.id, { item_id: itemId, quantity: Number(quantity) });
     },
     onSuccess: () => {
       toast.success("Stock in recorded.");

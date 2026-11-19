@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { Field, TextInput } from "@/components/inventory-ui";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { parseFee } from "@/lib/platform";
+import { MIN_PASSWORD_LENGTH, passwordProblem } from "@/lib/roles";
 import type { PlatformData } from "./usePlatformData";
 
 const empty = {
@@ -26,7 +27,8 @@ export function NewClientSheet({ data, open, onOpenChange }: { data: PlatformDat
     event.preventDefault();
     if (!form.name.trim()) return void toast.error("Client name is required.");
     if (!form.adminEmail.trim()) return void toast.error("Enter the first administrator's email.");
-    if (form.adminPassword.length < 8) return void toast.error("The temporary password must be at least 8 characters.");
+    const passwordIssue = passwordProblem(form.adminPassword, form.adminEmail);
+    if (passwordIssue) return void toast.error(passwordIssue);
     const fee = parseFee(form.monthlyFee);
     if (fee === null) return void toast.error("The monthly fee must be a number, or left blank.");
 
@@ -93,8 +95,11 @@ export function NewClientSheet({ data, open, onOpenChange }: { data: PlatformDat
               <TextInput type="email" value={form.adminEmail} onChange={set("adminEmail")} autoComplete="off" />
             </Field>
             <Field label="Temporary password">
-              <TextInput type="password" value={form.adminPassword} onChange={set("adminPassword")} minLength={8} autoComplete="new-password" />
+              <TextInput type="password" value={form.adminPassword} onChange={set("adminPassword")} minLength={MIN_PASSWORD_LENGTH} autoComplete="new-password" />
             </Field>
+            <p className="-mt-2 text-xs text-muted-foreground">
+              At least {MIN_PASSWORD_LENGTH} characters. They'll be asked to choose their own password the first time they sign in.
+            </p>
           </fieldset>
 
           <button

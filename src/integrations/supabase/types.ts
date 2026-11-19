@@ -616,6 +616,14 @@ export type Database = {
         Returns: string
       }
       void_client_payment: { Args: { _payment_id: string }; Returns: string }
+      consume_rate_limit: {
+        Args: { _user_id: string; _action: string; _max: number; _window_minutes: number }
+        Returns: boolean
+      }
+      role_can_manage: {
+        Args: { _caller: Database["public"]["Enums"]["app_role"]; _target: Database["public"]["Enums"]["app_role"] }
+        Returns: boolean
+      }
     }
     Enums: {
       app_role: "admin" | "staff" | "super_admin" | "head_staff"

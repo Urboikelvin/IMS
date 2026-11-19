@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { RequireRole } from "@/components/RequireRole";
 import { DataTable, EmptyRow, Panel, TextInput } from "@/components/inventory-ui";
-import { errorMessage, logAudit } from "@/lib/inventory";
+import { errorMessage } from "@/lib/inventory";
 import { useDepartments } from "@/hooks/use-session";
 import { APP_NAME } from "@/lib/brand";
 
@@ -46,9 +46,8 @@ function DepartmentsPage() {
   const create = useMutation({
     mutationFn: async () => {
       const clean = name.trim();
-      const { data, error } = await supabase.from("departments").insert({ name: clean }).select("id").single();
+      const { error } = await supabase.from("departments").insert({ name: clean });
       if (error) throw error;
-      await logAudit("department.create", "departments", data.id, { name: clean });
     },
     onSuccess: () => {
       toast.success("Department added.");
@@ -62,7 +61,6 @@ function DepartmentsPage() {
     mutationFn: async ({ id, next }: { id: string; next: string }) => {
       const { error } = await supabase.from("departments").update({ name: next }).eq("id", id);
       if (error) throw error;
-      await logAudit("department.rename", "departments", id, { name: next });
     },
     onSuccess: () => {
       toast.success("Department renamed.");
@@ -76,7 +74,6 @@ function DepartmentsPage() {
     mutationFn: async (id: string) => {
       const { error } = await supabase.from("departments").delete().eq("id", id);
       if (error) throw error;
-      await logAudit("department.delete", "departments", id, null);
     },
     onSuccess: () => {
       toast.success("Department deleted.");

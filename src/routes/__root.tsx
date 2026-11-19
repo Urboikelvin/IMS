@@ -7,7 +7,7 @@ import {
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -121,11 +121,30 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
 
+  // Who the cached screens belong to. Clinics share computers, so one person's
+  // cached data must never be shown to the next person to sign in.
+  const cachedFor = useRef<string | null>(null);
+
   useEffect(() => {
-    const { data } = supabase.auth.onAuthStateChange((event) => {
-      if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "INITIAL_SESSION") {
+        cachedFor.current = session?.user.id ?? null;
+        return;
+      }
+      if (event === "SIGNED_OUT") {
+        // Covers the Sign Out button, an expired session and a sign-out in another tab.
+        cachedFor.current = null;
+        queryClient.clear();
+        router.invalidate();
+        return;
+      }
+      if (event !== "SIGNED_IN" && event !== "USER_UPDATED") return;
+
+      const userId = session?.user.id ?? null;
+      if (event === "SIGNED_IN" && cachedFor.current && userId !== cachedFor.current) queryClient.clear();
+      if (userId) cachedFor.current = userId;
       router.invalidate();
-      if (event !== "SIGNED_OUT") queryClient.invalidateQueries();
+      queryClient.invalidateQueries();
     });
     return () => data.subscription.unsubscribe();
   }, [router, queryClient]);

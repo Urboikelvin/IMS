@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { RequireAuth } from "@/components/RequireAuth";
 import { DataTable, EmptyRow, Field, Panel, SelectInput, SubmitButton, TextInput } from "@/components/inventory-ui";
-import { errorMessage, fetchItems, fetchStockOut, localDateString, logAudit } from "@/lib/inventory";
+import { errorMessage, fetchItems, fetchStockOut, localDateString } from "@/lib/inventory";
 import { useDepartments } from "@/hooks/use-session";
 import { APP_NAME } from "@/lib/brand";
 
@@ -61,7 +61,7 @@ function StockOutPage() {
   const mutation = useMutation({
     mutationFn: async () => {
       const { data: userData } = await supabase.auth.getUser();
-      const { data, error } = await supabase
+      const { error } = await supabase
         .from("stock_out")
         .insert({
           item_id: itemId,
@@ -71,11 +71,8 @@ function StockOutPage() {
           recipient_department_id: recipientDept || null,
           notes: notes.trim() || null,
           logged_by: userData.user?.id ?? null,
-        })
-        .select("id")
-        .single();
+        });
       if (error) throw error;
-      await logAudit("stock_out.create", "stock_out", data.id, { item_id: itemId, quantity: Number(quantity) });
     },
     onSuccess: () => {
       toast.success("Issuance recorded.");

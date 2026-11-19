@@ -1,6 +1,7 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { ChangePasswordDialog } from "@/components/ChangePasswordDialog";
 import { supabase } from "@/integrations/supabase/client";
 import { useProfile, useRole, type AppRole } from "@/hooks/use-session";
 import { APP_NAME } from "@/lib/brand";
@@ -22,6 +23,7 @@ const PLATFORM_ENTRY: { to: string; label: string; roles: AppRole[] } = { to: "/
 export function AppShell({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const [passwordOpen, setPasswordOpen] = useState(false);
   const { data: profile } = useProfile();
   const { role, organization, isPlatformAdmin } = useRole();
   const tenantNav = role ? NAV.filter((entry) => entry.roles.includes(role)) : [];
@@ -96,12 +98,15 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="flex gap-6 text-xs font-semibold text-muted-foreground">
             {nav.some((entry) => entry.to === "/items") ? <Link to="/items">Item Management</Link> : null}
             {nav.some((entry) => entry.to === "/reports") ? <Link to="/reports">Reports</Link> : null}
+            <button onClick={() => setPasswordOpen(true)}>Change password</button>
             <button onClick={signOut} className="text-destructive">
               Sign Out
             </button>
           </div>
         </div>
       </footer>
+
+      <ChangePasswordDialog open={passwordOpen} onOpenChange={setPasswordOpen} email={profile?.email} />
     </div>
   );
 }

@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { RequireRole } from "@/components/RequireRole";
 import { DataTable, EmptyRow, Field, Panel, SelectInput, SubmitButton, Tag, TextInput } from "@/components/inventory-ui";
-import { errorMessage, expiryStatus, fetchActiveBatches, fetchCategories, fetchItems, formatMoney, isLowStock, logAudit, type Batch, type Item } from "@/lib/inventory";
+import { errorMessage, expiryStatus, fetchActiveBatches, fetchCategories, fetchItems, formatMoney, isLowStock, type Batch, type Item } from "@/lib/inventory";
 import { useDepartments, useRole } from "@/hooks/use-session";
 import { APP_NAME } from "@/lib/brand";
 
@@ -92,11 +92,9 @@ function ItemsPage() {
       if (form.id) {
         const { error } = await supabase.from("items").update(payload).eq("id", form.id);
         if (error) throw error;
-        await logAudit("item.update", "items", form.id, payload);
       } else {
-        const { data, error } = await supabase.from("items").insert(payload).select("id").single();
+        const { error } = await supabase.from("items").insert(payload);
         if (error) throw error;
-        await logAudit("item.create", "items", data.id, payload);
       }
     },
     onSuccess: () => {
@@ -111,7 +109,6 @@ function ItemsPage() {
     mutationFn: async (id: string) => {
       const { error } = await supabase.from("items").update({ deleted_at: new Date().toISOString() }).eq("id", id);
       if (error) throw error;
-      await logAudit("item.delete", "items", id, null);
     },
     onSuccess: () => {
       toast.success("Item deleted.");
@@ -123,13 +120,10 @@ function ItemsPage() {
   const addCategory = useMutation({
     mutationFn: async () => {
       if (!effectiveFormDept) throw new Error("Choose a department first.");
-      const { data, error } = await supabase
+      const { error } = await supabase
         .from("categories")
-        .insert({ name: newCategory.trim(), department_id: effectiveFormDept })
-        .select("id")
-        .single();
+        .insert({ name: newCategory.trim(), department_id: effectiveFormDept });
       if (error) throw error;
-      await logAudit("category.create", "categories", data.id, { name: newCategory.trim() });
     },
     onSuccess: () => {
       toast.success("Category added.");
