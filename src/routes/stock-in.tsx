@@ -4,7 +4,15 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { RequireAuth } from "@/components/RequireAuth";
-import { DataTable, EmptyRow, Field, Panel, SelectInput, SubmitButton, TextInput } from "@/components/inventory-ui";
+import {
+  DataTable,
+  EmptyRow,
+  Field,
+  Panel,
+  SelectInput,
+  SubmitButton,
+  TextInput,
+} from "@/components/inventory-ui";
 import { errorMessage, fetchItems, fetchStockIn, localDateString } from "@/lib/inventory";
 import { APP_NAME } from "@/lib/brand";
 
@@ -12,7 +20,10 @@ export const Route = createFileRoute("/stock-in")({
   head: () => ({
     meta: [
       { title: `Stock In • ${APP_NAME}` },
-      { name: "description", content: "Log incoming deliveries and keep item balances updated automatically." },
+      {
+        name: "description",
+        content: "Log incoming deliveries and keep item balances updated automatically.",
+      },
       { property: "og:title", content: `Stock In • ${APP_NAME}` },
       { property: "og:description", content: "Log incoming deliveries for your inventory." },
       { property: "og:type", content: "website" },
@@ -45,17 +56,15 @@ function StockInPage() {
   const mutation = useMutation({
     mutationFn: async () => {
       const { data: userData } = await supabase.auth.getUser();
-      const { error } = await supabase
-        .from("stock_in")
-        .insert({
-          item_id: itemId,
-          quantity: Number(quantity),
-          date,
-          expiry_date: expiryDate || null,
-          supplier: supplier.trim() || null,
-          notes: notes.trim() || null,
-          logged_by: userData.user?.id ?? null,
-        });
+      const { error } = await supabase.from("stock_in").insert({
+        item_id: itemId,
+        quantity: Number(quantity),
+        date,
+        expiry_date: expiryDate || null,
+        supplier: supplier.trim() || null,
+        notes: notes.trim() || null,
+        logged_by: userData.user?.id ?? null,
+      });
       if (error) throw error;
     },
     onSuccess: () => {
@@ -73,9 +82,18 @@ function StockInPage() {
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (!itemId) return toast.error("Select an item.");
-    if (!(Number(quantity) > 0)) return toast.error("Quantity must be greater than zero.");
-    if (!date) return toast.error("Choose a date.");
+    if (!itemId) {
+      toast.error("Select an item.");
+      return;
+    }
+    if (!(Number(quantity) > 0)) {
+      toast.error("Quantity must be greater than zero.");
+      return;
+    }
+    if (!date) {
+      toast.error("Choose a date.");
+      return;
+    }
     mutation.mutate();
   }
 
@@ -83,7 +101,9 @@ function StockInPage() {
     <div className="flex flex-col gap-6">
       <header>
         <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Stock In</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Record deliveries; balances update instantly.</p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Record deliveries; balances update instantly.
+        </p>
       </header>
 
       <div className="grid gap-6 lg:grid-cols-[380px_1fr]">
@@ -112,17 +132,30 @@ function StockInPage() {
               <TextInput type="date" value={date} onChange={(e) => setDate(e.target.value)} />
             </Field>
             <Field label="Expiry date (this batch)">
-              <TextInput type="date" value={expiryDate} onChange={(e) => setExpiryDate(e.target.value)} />
+              <TextInput
+                type="date"
+                value={expiryDate}
+                onChange={(e) => setExpiryDate(e.target.value)}
+              />
               <p className="mt-1 text-xs text-muted-foreground">
-                Optional. If this delivery expires on a different date than stock already on hand, the system
-                automatically issues the older stock first — no need to track that yourself.
+                Optional. If this delivery expires on a different date than stock already on hand,
+                the system automatically issues the older stock first — no need to track that
+                yourself.
               </p>
             </Field>
             <Field label="Supplier">
-              <TextInput value={supplier} onChange={(e) => setSupplier(e.target.value)} placeholder="Optional" />
+              <TextInput
+                value={supplier}
+                onChange={(e) => setSupplier(e.target.value)}
+                placeholder="Optional"
+              />
             </Field>
             <Field label="Notes">
-              <TextInput value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Optional" />
+              <TextInput
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Optional"
+              />
             </Field>
             <SubmitButton disabled={mutation.isPending}>
               {mutation.isPending ? "Saving…" : "Record Stock In"}
@@ -137,11 +170,19 @@ function StockInPage() {
             ) : (
               (history.data ?? []).map((movement) => (
                 <tr key={movement.id}>
-                  <td className="px-6 py-3 font-medium">{byId.get(movement.item_id)?.name ?? "—"}</td>
+                  <td className="px-6 py-3 font-medium">
+                    {byId.get(movement.item_id)?.name ?? "—"}
+                  </td>
                   <td className="px-6 py-3 text-muted-foreground">{movement.supplier ?? "—"}</td>
-                  <td className="px-6 py-3 font-mono text-xs text-muted-foreground">{movement.date}</td>
-                  <td className="px-6 py-3 font-mono text-xs text-muted-foreground">{movement.expiry_date ?? "—"}</td>
-                  <td className="px-6 py-3 text-right font-mono text-success">+{movement.quantity}</td>
+                  <td className="px-6 py-3 font-mono text-xs text-muted-foreground">
+                    {movement.date}
+                  </td>
+                  <td className="px-6 py-3 font-mono text-xs text-muted-foreground">
+                    {movement.expiry_date ?? "—"}
+                  </td>
+                  <td className="px-6 py-3 text-right font-mono text-success">
+                    +{movement.quantity}
+                  </td>
                 </tr>
               ))
             )}

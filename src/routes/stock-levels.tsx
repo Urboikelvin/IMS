@@ -77,7 +77,11 @@ function StockLevelsPage() {
         <div className="flex flex-wrap gap-3">
           {isHeadStaffOrAbove ? (
             <Field label="Department">
-              <SelectInput value={deptFilter} onChange={(e) => setDeptFilter(e.target.value)} className="h-9 w-auto">
+              <SelectInput
+                value={deptFilter}
+                onChange={(e) => setDeptFilter(e.target.value)}
+                className="h-9 w-auto"
+              >
                 <option value="">All departments</option>
                 {(departments.data ?? []).map((d) => (
                   <option key={d.id} value={d.id}>
@@ -88,7 +92,12 @@ function StockLevelsPage() {
             </Field>
           ) : null}
           <Field label="Search">
-            <TextInput value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Item name…" className="h-9" />
+            <TextInput
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Item name…"
+              className="h-9"
+            />
           </Field>
         </div>
       </header>
@@ -102,15 +111,22 @@ function StockLevelsPage() {
               const low = isLowStock(item);
               const percent = fillPercent(item.current_balance, item.reorder_threshold);
               return (
-                <div key={item.id} className="flex flex-col gap-2 px-6 py-4 sm:flex-row sm:items-center sm:gap-6">
+                <div
+                  key={item.id}
+                  className="flex flex-col gap-2 px-6 py-4 sm:flex-row sm:items-center sm:gap-6"
+                >
                   <div className="min-w-0 sm:w-56">
                     <div className="flex items-center gap-2">
                       <p className="truncate font-medium">{item.name}</p>
                       {low ? <Tag tone="danger">Low</Tag> : null}
                     </div>
                     <p className="truncate text-xs text-muted-foreground">
-                      {item.category_id ? categoryName.get(item.category_id) ?? "" : "Uncategorised"}
-                      {isHeadStaffOrAbove ? ` • ${departmentName.get(item.department_id) ?? ""}` : ""}
+                      {item.category_id
+                        ? (categoryName.get(item.category_id) ?? "")
+                        : "Uncategorised"}
+                      {isHeadStaffOrAbove
+                        ? ` • ${departmentName.get(item.department_id) ?? ""}`
+                        : ""}
                     </p>
                   </div>
                   <div className="flex-1">
@@ -125,7 +141,9 @@ function StockLevelsPage() {
                     <p className="font-mono font-semibold">
                       {item.current_balance} {item.unit}
                     </p>
-                    <p className="text-xs text-muted-foreground">reorder at {item.reorder_threshold}</p>
+                    <p className="text-xs text-muted-foreground">
+                      reorder at {item.reorder_threshold}
+                    </p>
                   </div>
                 </div>
               );

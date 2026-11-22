@@ -13,7 +13,9 @@ export async function setOwnPassword(password: string): Promise<void> {
   try {
     await completePasswordChangeFn();
   } catch {
-    throw new Error("Your password was changed, but we couldn't finish updating your account. Please sign out and sign in again.");
+    throw new Error(
+      "Your password was changed, but we couldn't finish updating your account. Please sign out and sign in again.",
+    );
   }
   await supabase.auth.refreshSession();
 }

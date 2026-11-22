@@ -28,9 +28,12 @@ export const MAX_PASSWORD_LENGTH = 72; // the hashing algorithm ignores anything
 
 /** Returns a plain-language problem with the password, or null when it is acceptable. */
 export function passwordProblem(password: string, email?: string): string | null {
-  if (password.length < MIN_PASSWORD_LENGTH) return `Use at least ${MIN_PASSWORD_LENGTH} characters.`;
-  if (password.length > MAX_PASSWORD_LENGTH) return `Use at most ${MAX_PASSWORD_LENGTH} characters.`;
+  if (password.length < MIN_PASSWORD_LENGTH)
+    return `Use at least ${MIN_PASSWORD_LENGTH} characters.`;
+  if (password.length > MAX_PASSWORD_LENGTH)
+    return `Use at most ${MAX_PASSWORD_LENGTH} characters.`;
   if (/^(.)\1+$/.test(password)) return "Don't repeat a single character.";
-  if (email && password.toLowerCase() === email.trim().toLowerCase()) return "Your password can't be your email address.";
+  if (email && password.toLowerCase() === email.trim().toLowerCase())
+    return "Your password can't be your email address.";
   return null;
 }

@@ -15,9 +15,13 @@ export function StatCard({
     <div className="panel p-5">
       <p className="stat-label">{label}</p>
       <div className="mt-1 flex items-baseline gap-2">
-        <p className={`text-3xl font-bold ${tone === "danger" ? "text-destructive" : ""}`}>{value}</p>
+        <p className={`text-3xl font-bold ${tone === "danger" ? "text-destructive" : ""}`}>
+          {value}
+        </p>
         {hint ? (
-          <span className={`text-xs font-medium ${tone === "danger" ? "text-destructive/80" : "text-subtle"}`}>
+          <span
+            className={`text-xs font-medium ${tone === "danger" ? "text-destructive/80" : "text-subtle"}`}
+          >
             {hint}
           </span>
         ) : null}
@@ -80,7 +84,13 @@ export function SubmitButton({ children, disabled }: { children: ReactNode; disa
   );
 }
 
-export function Tag({ tone, children }: { tone: "in" | "out" | "warn" | "danger"; children: ReactNode }) {
+export function Tag({
+  tone,
+  children,
+}: {
+  tone: "in" | "out" | "warn" | "danger";
+  children: ReactNode;
+}) {
   const tones = {
     in: "bg-success/10 text-success",
     out: "bg-destructive/10 text-destructive",
@@ -88,7 +98,9 @@ export function Tag({ tone, children }: { tone: "in" | "out" | "warn" | "danger"
     danger: "bg-destructive/10 text-destructive",
   } as const;
   return (
-    <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${tones[tone]}`}>
+    <span
+      className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${tones[tone]}`}
+    >
       {children}
     </span>
   );
@@ -101,7 +113,10 @@ export function DataTable({ head, children }: { head: ReactNode[]; children: Rea
         <thead>
           <tr className="border-b border-border bg-secondary text-xs font-bold uppercase text-muted-foreground">
             {head.map((cell, index) => (
-              <th key={index} className={`px-6 py-3 ${index > 0 && index === head.length - 1 ? "text-right" : ""}`}>
+              <th
+                key={index}
+                className={`px-6 py-3 ${index > 0 && index === head.length - 1 ? "text-right" : ""}`}
+              >
                 {cell}
               </th>
             ))}

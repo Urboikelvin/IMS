@@ -11,7 +11,9 @@ type PageResult = { data: unknown[] | null; error: { message: string } | null };
  * passed in must have a stable, unique sort order (end it with `.order("id")`),
  * otherwise rows can repeat or be skipped between pages.
  */
-export async function fetchAllRows<T>(page: (from: number, to: number) => PromiseLike<PageResult>): Promise<T[]> {
+export async function fetchAllRows<T>(
+  page: (from: number, to: number) => PromiseLike<PageResult>,
+): Promise<T[]> {
   const rows: T[] = [];
   for (let from = 0; ; from += PAGE_SIZE) {
     const { data, error } = await page(from, from + PAGE_SIZE - 1);
@@ -74,7 +76,12 @@ export type Movement = {
 
 export async function fetchCategories(): Promise<Category[]> {
   return fetchAllRows<Category>((from, to) =>
-    supabase.from("categories").select("id, name, department_id").order("name").order("id").range(from, to),
+    supabase
+      .from("categories")
+      .select("id, name, department_id")
+      .order("name")
+      .order("id")
+      .range(from, to),
   );
 }
 
@@ -82,7 +89,9 @@ export async function fetchItems(): Promise<Item[]> {
   return fetchAllRows<Item>((from, to) =>
     supabase
       .from("items")
-      .select("id, name, category_id, unit, reorder_threshold, unit_price, expiry_date, current_balance, department_id")
+      .select(
+        "id, name, category_id, unit, reorder_threshold, unit_price, expiry_date, current_balance, department_id",
+      )
       .is("deleted_at", null)
       .order("name")
       .order("id")
@@ -118,7 +127,9 @@ export async function fetchStockIn(): Promise<Movement[]> {
   return fetchAllRows<Movement>((from, to) =>
     supabase
       .from("stock_in")
-      .select("id, item_id, quantity, date, expiry_date, remaining_quantity, supplier, notes, logged_by, created_at")
+      .select(
+        "id, item_id, quantity, date, expiry_date, remaining_quantity, supplier, notes, logged_by, created_at",
+      )
       .is("deleted_at", null)
       .order("date", { ascending: false })
       .order("created_at", { ascending: false })
@@ -131,7 +142,9 @@ export async function fetchStockOut(): Promise<Movement[]> {
   return fetchAllRows<Movement>((from, to) =>
     supabase
       .from("stock_out")
-      .select("id, item_id, quantity, date, recipient, recipient_department_id, notes, logged_by, created_at")
+      .select(
+        "id, item_id, quantity, date, recipient, recipient_department_id, notes, logged_by, created_at",
+      )
       .is("deleted_at", null)
       .order("date", { ascending: false })
       .order("created_at", { ascending: false })
@@ -159,8 +172,13 @@ export async function fetchUsersWithRoles(): Promise<UserWithRole[]> {
     fetchAllRows<{ id: string; name: string; email: string }>((from, to) =>
       supabase.from("profiles").select("id, name, email").order("name").order("id").range(from, to),
     ),
-    fetchAllRows<{ user_id: string; role: UserWithRole["role"]; department_id: string | null }>((from, to) =>
-      supabase.from("user_roles").select("user_id, role, department_id").order("user_id").range(from, to),
+    fetchAllRows<{ user_id: string; role: UserWithRole["role"]; department_id: string | null }>(
+      (from, to) =>
+        supabase
+          .from("user_roles")
+          .select("user_id, role, department_id")
+          .order("user_id")
+          .range(from, to),
     ),
   ]);
   const roleByUser = new Map(roles.map((r) => [r.user_id, r]));
@@ -183,7 +201,12 @@ export function expiryStatus(item: Item): "none" | "soon" | "expired" {
 }
 
 export function formatMoney(value: number) {
-  return new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
+  return new Intl.NumberFormat("en-NG", {
+    style: "currency",
+    currency: "NGN",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(value);
 }
 
 export function downloadCsv(filename: string, rows: (string | number)[][]) {
@@ -229,9 +252,13 @@ export function errorMessage(error: unknown, fallback: string): string {
   // checking for the shape (not the class) surfaces real database errors
   // — e.g. the "Insufficient stock: only X available" trigger message —
   // instead of silently replacing them with a generic fallback string.
-  if (error && typeof error === "object" && "message" in error && typeof (error as { message: unknown }).message === "string") {
+  if (
+    error &&
+    typeof error === "object" &&
+    "message" in error &&
+    typeof (error as { message: unknown }).message === "string"
+  ) {
     return (error as { message: string }).message;
   }
   return fallback;
 }
-

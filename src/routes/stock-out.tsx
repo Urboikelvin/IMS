@@ -4,7 +4,15 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { RequireAuth } from "@/components/RequireAuth";
-import { DataTable, EmptyRow, Field, Panel, SelectInput, SubmitButton, TextInput } from "@/components/inventory-ui";
+import {
+  DataTable,
+  EmptyRow,
+  Field,
+  Panel,
+  SelectInput,
+  SubmitButton,
+  TextInput,
+} from "@/components/inventory-ui";
 import { errorMessage, fetchItems, fetchStockOut, localDateString } from "@/lib/inventory";
 import { useDepartments } from "@/hooks/use-session";
 import { APP_NAME } from "@/lib/brand";
@@ -13,7 +21,10 @@ export const Route = createFileRoute("/stock-out")({
   head: () => ({
     meta: [
       { title: `Stock Out • ${APP_NAME}` },
-      { name: "description", content: "Log daily issuance with validation that prevents negative stock balances." },
+      {
+        name: "description",
+        content: "Log daily issuance with validation that prevents negative stock balances.",
+      },
       { property: "og:title", content: `Stock Out • ${APP_NAME}` },
       { property: "og:description", content: "Log daily issuance for your inventory." },
       { property: "og:type", content: "website" },
@@ -61,17 +72,15 @@ function StockOutPage() {
   const mutation = useMutation({
     mutationFn: async () => {
       const { data: userData } = await supabase.auth.getUser();
-      const { error } = await supabase
-        .from("stock_out")
-        .insert({
-          item_id: itemId,
-          quantity: Number(quantity),
-          date,
-          recipient: recipientPerson.trim() || null,
-          recipient_department_id: recipientDept || null,
-          notes: notes.trim() || null,
-          logged_by: userData.user?.id ?? null,
-        });
+      const { error } = await supabase.from("stock_out").insert({
+        item_id: itemId,
+        quantity: Number(quantity),
+        date,
+        recipient: recipientPerson.trim() || null,
+        recipient_department_id: recipientDept || null,
+        notes: notes.trim() || null,
+        logged_by: userData.user?.id ?? null,
+      });
       if (error) throw error;
     },
     onSuccess: () => {
@@ -90,15 +99,31 @@ function StockOutPage() {
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (!itemId) return toast.error("Select an item.");
-    const qty = Number(quantity);
-    if (!(qty > 0)) return toast.error("Quantity must be greater than zero.");
-    if (selected && qty > selected.current_balance) {
-      return toast.error(`Only ${selected.current_balance} ${selected.unit} available.`);
+    if (!itemId) {
+      toast.error("Select an item.");
+      return;
     }
-    if (!date) return toast.error("Choose a date.");
-    if (!recipientDept) return toast.error("Choose which department received this.");
-    if (!recipientPerson.trim()) return toast.error("Enter who received this.");
+    const qty = Number(quantity);
+    if (!(qty > 0)) {
+      toast.error("Quantity must be greater than zero.");
+      return;
+    }
+    if (selected && qty > selected.current_balance) {
+      toast.error(`Only ${selected.current_balance} ${selected.unit} available.`);
+      return;
+    }
+    if (!date) {
+      toast.error("Choose a date.");
+      return;
+    }
+    if (!recipientDept) {
+      toast.error("Choose which department received this.");
+      return;
+    }
+    if (!recipientPerson.trim()) {
+      toast.error("Enter who received this.");
+      return;
+    }
     mutation.mutate();
   }
 
@@ -106,7 +131,9 @@ function StockOutPage() {
     <div className="flex flex-col gap-6">
       <header>
         <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Stock Out</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Daily issuance — balances can never go negative.</p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Daily issuance — balances can never go negative.
+        </p>
       </header>
 
       <div className="grid gap-6 lg:grid-cols-[380px_1fr]">
@@ -134,7 +161,8 @@ function StockOutPage() {
             </Field>
             {selected ? (
               <p className="text-xs text-muted-foreground">
-                Available: <span className="font-mono">{selected.current_balance}</span> {selected.unit}
+                Available: <span className="font-mono">{selected.current_balance}</span>{" "}
+                {selected.unit}
               </p>
             ) : null}
             <Field label="Date">
@@ -157,16 +185,25 @@ function StockOutPage() {
               </SelectInput>
               {selected && recipientDept && recipientDept !== selected.department_id ? (
                 <p className="mt-1 text-xs text-warning-strong">
-                  Transfer: leaving {departmentName.get(selected.department_id) ?? "this item's department"}, going to{" "}
+                  Transfer: leaving{" "}
+                  {departmentName.get(selected.department_id) ?? "this item's department"}, going to{" "}
                   {departmentName.get(recipientDept) ?? "another department"}.
                 </p>
               ) : null}
             </Field>
             <Field label="Person">
-              <TextInput value={recipientPerson} onChange={(e) => setRecipientPerson(e.target.value)} placeholder="Who received it" />
+              <TextInput
+                value={recipientPerson}
+                onChange={(e) => setRecipientPerson(e.target.value)}
+                placeholder="Who received it"
+              />
             </Field>
             <Field label="Notes">
-              <TextInput value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Optional" />
+              <TextInput
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Optional"
+              />
             </Field>
             <SubmitButton disabled={mutation.isPending}>
               {mutation.isPending ? "Saving…" : "Record Issuance"}
@@ -181,13 +218,21 @@ function StockOutPage() {
             ) : (
               (history.data ?? []).map((movement) => (
                 <tr key={movement.id}>
-                  <td className="px-6 py-3 font-medium">{byId.get(movement.item_id)?.name ?? "—"}</td>
+                  <td className="px-6 py-3 font-medium">
+                    {byId.get(movement.item_id)?.name ?? "—"}
+                  </td>
                   <td className="px-6 py-3 text-muted-foreground">
-                    {movement.recipient_department_id ? departmentName.get(movement.recipient_department_id) ?? "—" : "—"}
+                    {movement.recipient_department_id
+                      ? (departmentName.get(movement.recipient_department_id) ?? "—")
+                      : "—"}
                   </td>
                   <td className="px-6 py-3 text-muted-foreground">{movement.recipient ?? "—"}</td>
-                  <td className="px-6 py-3 font-mono text-xs text-muted-foreground">{movement.date}</td>
-                  <td className="px-6 py-3 text-right font-mono text-destructive">−{movement.quantity}</td>
+                  <td className="px-6 py-3 font-mono text-xs text-muted-foreground">
+                    {movement.date}
+                  </td>
+                  <td className="px-6 py-3 text-right font-mono text-destructive">
+                    −{movement.quantity}
+                  </td>
                 </tr>
               ))
             )}

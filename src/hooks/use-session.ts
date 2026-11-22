@@ -55,7 +55,11 @@ export function useRole() {
     queryKey: ["platform-admin", user?.id],
     enabled: !!user?.id,
     queryFn: async () => {
-      const { data, error } = await supabase.from("platform_admins").select("user_id").eq("user_id", user!.id).maybeSingle();
+      const { data, error } = await supabase
+        .from("platform_admins")
+        .select("user_id")
+        .eq("user_id", user!.id)
+        .maybeSingle();
       if (error) throw error;
       return data !== null;
     },
@@ -66,15 +70,26 @@ export function useRole() {
     queryKey: ["organization", organizationId],
     enabled: !!organizationId,
     queryFn: async (): Promise<Organization | null> => {
-      const { data, error } = await supabase.from("organizations").select("id, name, status").eq("id", organizationId!).maybeSingle();
+      const { data, error } = await supabase
+        .from("organizations")
+        .select("id, name, status")
+        .eq("id", organizationId!)
+        .maybeSingle();
       if (error) throw error;
-      return data ? { id: data.id, name: data.name, status: data.status === "suspended" ? "suspended" : "active" } : null;
+      return data
+        ? {
+            id: data.id,
+            name: data.name,
+            status: data.status === "suspended" ? "suspended" : "active",
+          }
+        : null;
     },
   });
 
   // The user query is part of "loading": without it, a hard refresh could run
   // the role gate before the user is known and wrongly bounce people away.
-  const isLoading = userQuery.isLoading || roleQuery.isLoading || platformQuery.isLoading || orgQuery.isLoading;
+  const isLoading =
+    userQuery.isLoading || roleQuery.isLoading || platformQuery.isLoading || orgQuery.isLoading;
 
   const role = roleQuery.data?.role ?? null;
   const departmentId = roleQuery.data?.departmentId ?? null;
@@ -89,7 +104,8 @@ export function useRole() {
     // The person's organization has been switched off by the platform owner.
     isSuspended: orgQuery.data?.status === "suspended",
     // A real account with no role yet — waiting for an admin to grant access.
-    isPending: !isLoading && !!user && roleQuery.data !== undefined && role === null && !isPlatformAdmin,
+    isPending:
+      !isLoading && !!user && roleQuery.data !== undefined && role === null && !isPlatformAdmin,
     // Write access to at least their own department.
     isAdmin: role === "admin" || role === "head_staff" || role === "super_admin",
     // Organization-wide: sees/edits every department, manages user roles.

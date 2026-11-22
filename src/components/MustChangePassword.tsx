@@ -7,7 +7,13 @@ import { setOwnPassword } from "@/lib/account";
 import { APP_NAME } from "@/lib/brand";
 
 /** Shown instead of the app when an administrator created the account with a temporary password. */
-export function MustChangePassword({ email, onDone }: { email?: string; onDone: () => void }) {
+export function MustChangePassword({
+  email,
+  onDone,
+}: {
+  email?: string | undefined;
+  onDone: () => void;
+}) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
@@ -37,7 +43,10 @@ export function MustChangePassword({ email, onDone }: { email?: string; onDone: 
             onDone();
           }}
         />
-        <button onClick={signOut} className="mt-5 w-full text-center text-xs font-semibold text-muted-foreground hover:text-foreground">
+        <button
+          onClick={signOut}
+          className="mt-5 w-full text-center text-xs font-semibold text-muted-foreground hover:text-foreground"
+        >
           Sign out instead
         </button>
       </div>

@@ -45,7 +45,9 @@ export type PaymentInput = {
 
 function friendly(error: unknown, fallback: string) {
   const message = errorMessage(error, fallback);
-  return message.includes("organizations_name_lower_key") ? "A client with that name already exists." : message;
+  return message.includes("organizations_name_lower_key")
+    ? "A client with that name already exists."
+    : message;
 }
 
 export function usePlatformData() {
@@ -57,7 +59,9 @@ export function usePlatformData() {
       fetchAllRows<OrgRow>((from, to) =>
         supabase
           .from("organizations")
-          .select("id, name, status, contact_name, contact_email, contact_phone, subscription_ends_on, created_at")
+          .select(
+            "id, name, status, contact_name, contact_email, contact_phone, subscription_ends_on, created_at",
+          )
           .order("created_at", { ascending: true })
           .order("id")
           .range(from, to),
@@ -96,7 +100,9 @@ export function usePlatformData() {
       fetchAllRows<PaymentRow>((from, to) =>
         supabase
           .from("client_payments")
-          .select("id, organization_id, amount, paid_on, months_covered, extended, reference, note, created_at")
+          .select(
+            "id, organization_id, amount, paid_on, months_covered, extended, reference, note, created_at",
+          )
           .order("paid_on", { ascending: false })
           .order("id")
           .range(from, to),
@@ -140,7 +146,10 @@ export function usePlatformData() {
     }
   }
 
-  async function saveBilling(orgId: string, details: Pick<ClientDetails, "planName" | "monthlyFee" | "billingNotes">) {
+  async function saveBilling(
+    orgId: string,
+    details: Pick<ClientDetails, "planName" | "monthlyFee" | "billingNotes">,
+  ) {
     const { error } = await supabase.from("organization_billing").upsert(
       {
         organization_id: orgId,
@@ -177,8 +186,13 @@ export function usePlatformData() {
       return { ...created, billingSaved };
     },
     onSuccess: (result) => {
-      toast.success(`${result.name} is set up. Share the sign-in details with ${result.adminEmail}.`);
-      if (!result.billingSaved) toast.warning("The plan and fee were not saved. Open the client and set them under Details.");
+      toast.success(
+        `${result.name} is set up. Share the sign-in details with ${result.adminEmail}.`,
+      );
+      if (!result.billingSaved)
+        toast.warning(
+          "The plan and fee were not saved. Open the client and set them under Details.",
+        );
       refresh();
     },
     onError: (error) => toast.error(friendly(error, "Could not create the client.")),
@@ -225,8 +239,8 @@ export function usePlatformData() {
         _amount: input.amount,
         _paid_on: input.paidOn,
         _months: input.months,
-        _reference: input.reference.trim() || undefined,
-        _note: input.note.trim() || undefined,
+        ...(input.reference.trim() ? { _reference: input.reference.trim() } : {}),
+        ...(input.note.trim() ? { _note: input.note.trim() } : {}),
         _extend: input.extend,
       });
       if (error) throw error;

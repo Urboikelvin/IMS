@@ -25,7 +25,8 @@ export const Route = createFileRoute("/departments")({
 
 function friendly(error: unknown, fallback: string) {
   const message = errorMessage(error, fallback);
-  if (message.includes("departments_org_name_key")) return "A department with that name already exists.";
+  if (message.includes("departments_org_name_key"))
+    return "A department with that name already exists.";
   if (message.toLowerCase().includes("foreign key")) {
     return "This department still has items, categories or people assigned to it. Move or remove them first.";
   }
@@ -98,13 +99,18 @@ function DepartmentsPage() {
       <header>
         <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Departments</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Each department keeps its own items, categories and staff. Only you can change this structure.
+          Each department keeps its own items, categories and staff. Only you can change this
+          structure.
         </p>
       </header>
 
       <Panel title="Add department">
         <form onSubmit={submitNew} className="flex gap-2">
-          <TextInput value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Radiology" />
+          <TextInput
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="e.g. Radiology"
+          />
           <button
             type="submit"
             disabled={create.isPending}
@@ -124,7 +130,12 @@ function DepartmentsPage() {
               <tr key={dept.id}>
                 <td className="px-6 py-3">
                   {editingId === dept.id ? (
-                    <TextInput value={editName} onChange={(e) => setEditName(e.target.value)} className="h-9 max-w-xs" autoFocus />
+                    <TextInput
+                      value={editName}
+                      onChange={(e) => setEditName(e.target.value)}
+                      className="h-9 max-w-xs"
+                      autoFocus
+                    />
                   ) : (
                     <span className="font-medium">{dept.name}</span>
                   )}
@@ -146,7 +157,10 @@ function DepartmentsPage() {
                         >
                           Save
                         </button>
-                        <button onClick={() => setEditingId(null)} className="text-muted-foreground">
+                        <button
+                          onClick={() => setEditingId(null)}
+                          className="text-muted-foreground"
+                        >
                           Cancel
                         </button>
                       </>
@@ -163,7 +177,11 @@ function DepartmentsPage() {
                         </button>
                         <button
                           onClick={() => {
-                            if (confirm(`Delete ${dept.name}? This only works if nothing is assigned to it.`)) {
+                            if (
+                              confirm(
+                                `Delete ${dept.name}? This only works if nothing is assigned to it.`,
+                              )
+                            ) {
                               remove.mutate(dept.id);
                             }
                           }}

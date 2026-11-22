@@ -23,8 +23,8 @@ Don't skip ahead — step 3 needs the URL from step 2.
    then add the DNS records it gives you). Verifying a domain takes a bit of
    DNS setup, so **for now**, skip that and just use Resend's built-in test
    address: `onboarding@resend.dev`. It works immediately, no setup — the
-   only catch is it can only send to the *email address you signed up to
-   Resend with*, which is fine for testing this feature. Once you're ready
+   only catch is it can only send to the _email address you signed up to
+   Resend with_, which is fine for testing this feature. Once you're ready
    to go live for real staff, come back and verify your own domain, then
    swap the from-address (step 2 below covers where).
 
@@ -44,10 +44,10 @@ editor.
    works, secrets set at the project level apply to all functions). Add
    these three:
 
-   | Name | Value |
-   |---|---|
-   | `RESEND_API_KEY` | the `re_...` key from Step 1 |
-   | `LOW_STOCK_FROM_EMAIL` | `onboarding@resend.dev` (or your verified domain address later) |
+   | Name                    | Value                                                                                                                         |
+   | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+   | `RESEND_API_KEY`        | the `re_...` key from Step 1                                                                                                  |
+   | `LOW_STOCK_FROM_EMAIL`  | `onboarding@resend.dev` (or your verified domain address later)                                                               |
    | `LOW_STOCK_HOOK_SECRET` | make up any long random string — e.g. mash your keyboard for 30 characters. Save it, you need the exact same value in Step 3. |
 
    (`SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are provided to every

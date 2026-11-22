@@ -23,15 +23,16 @@ jobs:
       - name: Install
         run: npm ci
 
-      # Advisory for now: these report problems without blocking a push. Once a
-      # run is clean, delete the `continue-on-error` line so they block too.
+      # All of these are clean today, so they BLOCK a merge. (Lint warnings from
+      # the stock shadcn/ui files are allowed; errors are not.)
       - name: Type check
         run: npx tsc --noEmit
-        continue-on-error: true
 
       - name: Lint
         run: npm run lint
-        continue-on-error: true
+
+      - name: Unit tests
+        run: npm test
 
       # BLOCKING: if the app doesn't build, nothing should ship. Placeholder
       # values are enough to build; the real ones live in Vercel.
@@ -43,7 +44,39 @@ jobs:
           SUPABASE_URL: https://placeholder.supabase.co
           SUPABASE_PUBLISHABLE_KEY: sb_publishable_placeholder
 
-      # Known-vulnerable packages that ship to users. Advisory, same as above.
-      - name: Dependency audit
+      # Blocks on CRITICAL advisories in packages that ship to users. "High" stays
+      # advisory: one known high (zod 3.x memory exhaustion on huge arrays) is
+      # not reachable here and its only fix is a breaking major upgrade.
+      - name: "Dependency audit (blocking: critical)"
+        run: npm audit --omit=dev --audit-level=critical
+
+      - name: "Dependency audit (advisory: high)"
         run: npm audit --omit=dev --audit-level=high
         continue-on-error: true
+
+  # Applies every migration to a throwaway PostgreSQL and runs the database
+  # self-test plus the tenant-isolation tests. Touches no Supabase project.
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Migrations, self-test and tenant-isolation tests
+        run: bash supabase/tests/run-local.sh

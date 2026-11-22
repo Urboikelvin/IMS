@@ -63,9 +63,13 @@ function PlatformPage() {
       </header>
 
       {!data.billingReady ? (
-        <div role="status" className="rounded-xl border border-warning-border bg-warning-surface px-4 py-3 text-sm text-warning-strong">
+        <div
+          role="status"
+          className="rounded-xl border border-warning-border bg-warning-surface px-4 py-3 text-sm text-warning-strong"
+        >
           Subscription tracking isn't set up on this database yet. Apply the migration{" "}
-          <span className="font-mono">20261103180000_platform_billing_and_activity.sql</span> in Supabase, then reload this page. Everything else works in the meantime.
+          <span className="font-mono">20261103180000_platform_billing_and_activity.sql</span> in
+          Supabase, then reload this page. Everything else works in the meantime.
         </div>
       ) : null}
 
@@ -78,7 +82,13 @@ function PlatformPage() {
 
       <ClientsTable data={data} onOpen={(id) => openClient(id)} />
 
-      <ClientSheet data={data} orgId={selectedId} tab={tab} onTabChange={setTab} onClose={() => setSelectedId(null)} />
+      <ClientSheet
+        data={data}
+        orgId={selectedId}
+        tab={tab}
+        onTabChange={setTab}
+        onClose={() => setSelectedId(null)}
+      />
       <NewClientSheet data={data} open={newOpen} onOpenChange={setNewOpen} />
     </div>
   );

@@ -11,7 +11,10 @@ export const Route = createFileRoute("/auth")({
   head: () => ({
     meta: [
       { title: `Sign In • ${APP_NAME}` },
-      { name: "description", content: "Secure staff sign in for the inventory and stock issuance system." },
+      {
+        name: "description",
+        content: "Secure staff sign in for the inventory and stock issuance system.",
+      },
       { property: "og:title", content: `Sign In • ${APP_NAME}` },
       { property: "og:description", content: "Secure staff sign in for the inventory system." },
       { property: "og:type", content: "website" },
@@ -26,7 +29,10 @@ type Mode = "signin" | "forgot" | "recovery";
 /** True when the page was opened from a "reset your password" email link. */
 function openedFromResetLink() {
   if (typeof window === "undefined") return false;
-  return /type=recovery/.test(window.location.hash) || new URLSearchParams(window.location.search).has("code");
+  return (
+    /type=recovery/.test(window.location.hash) ||
+    new URLSearchParams(window.location.search).has("code")
+  );
 }
 
 function AuthPage() {
@@ -98,7 +104,11 @@ function AuthPage() {
       if (error && /rate|limit|too many/i.test(error.message)) throw error;
       setResetSent(true);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not send the email. Try again in a few minutes.");
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Could not send the email. Try again in a few minutes.",
+      );
     } finally {
       setBusy(false);
     }
@@ -126,11 +136,19 @@ function AuthPage() {
           {mode === "signin" ? (
             <>
               <h1 className="text-xl font-bold">Sign in</h1>
-              <p className="mt-1 text-sm text-muted-foreground">Use your work email to access the system.</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Use your work email to access the system.
+              </p>
 
               <form onSubmit={signIn} className="mt-6 flex flex-col gap-4">
                 <Field label="Email">
-                  <TextInput type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="username" />
+                  <TextInput
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    required
+                    autoComplete="username"
+                  />
                 </Field>
                 <Field label="Password">
                   <TextInput
@@ -152,7 +170,8 @@ function AuthPage() {
                 Forgot your password?
               </button>
               <p className="mt-4 text-center text-xs text-muted-foreground">
-                Accounts are created by your organization's administrator. Need access? Ask them to add you.
+                Accounts are created by your organization's administrator. Need access? Ask them to
+                add you.
               </p>
             </>
           ) : null}
@@ -163,22 +182,41 @@ function AuthPage() {
               {resetSent ? (
                 <>
                   <p role="status" className="mt-3 rounded-lg bg-secondary px-4 py-3 text-sm">
-                    If there's an account for <strong>{email.trim()}</strong>, we've sent a link to reset the password. It may take a minute to arrive. Check your spam folder too.
+                    If there's an account for <strong>{email.trim()}</strong>, we've sent a link to
+                    reset the password. It may take a minute to arrive. Check your spam folder too.
                   </p>
-                  <button type="button" onClick={backToSignIn} className="mt-5 w-full text-center text-sm font-semibold text-accent">
+                  <button
+                    type="button"
+                    onClick={backToSignIn}
+                    className="mt-5 w-full text-center text-sm font-semibold text-accent"
+                  >
                     Back to sign in
                   </button>
                 </>
               ) : (
                 <>
-                  <p className="mt-1 text-sm text-muted-foreground">Enter your work email and we'll send you a link to choose a new password.</p>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Enter your work email and we'll send you a link to choose a new password.
+                  </p>
                   <form onSubmit={sendReset} className="mt-6 flex flex-col gap-4">
                     <Field label="Email">
-                      <TextInput type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="username" />
+                      <TextInput
+                        type="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        required
+                        autoComplete="username"
+                      />
                     </Field>
-                    <SubmitButton disabled={busy}>{busy ? "Sending…" : "Send reset link"}</SubmitButton>
+                    <SubmitButton disabled={busy}>
+                      {busy ? "Sending…" : "Send reset link"}
+                    </SubmitButton>
                   </form>
-                  <button type="button" onClick={backToSignIn} className="mt-4 w-full text-center text-sm font-semibold text-muted-foreground">
+                  <button
+                    type="button"
+                    onClick={backToSignIn}
+                    className="mt-4 w-full text-center text-sm font-semibold text-muted-foreground"
+                  >
                     Back to sign in
                   </button>
                 </>
@@ -189,7 +227,9 @@ function AuthPage() {
           {mode === "recovery" ? (
             <>
               <h1 className="text-xl font-bold">Choose a new password</h1>
-              <p className="mt-1 mb-6 text-sm text-muted-foreground">Pick a password only you know.</p>
+              <p className="mt-1 mb-6 text-sm text-muted-foreground">
+                Pick a password only you know.
+              </p>
               <PasswordForm
                 submitLabel="Save password"
                 onSubmit={async (newPassword) => {
@@ -198,7 +238,9 @@ function AuthPage() {
                   } catch (error) {
                     // No session means the link was already used or has expired.
                     if (error instanceof Error && /session/i.test(error.message)) {
-                      throw new Error("This reset link has expired or was already used. Request a new one.");
+                      throw new Error(
+                        "This reset link has expired or was already used. Request a new one.",
+                      );
                     }
                     throw error;
                   }

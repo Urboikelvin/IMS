@@ -10,14 +10,14 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AuditRouteImport } from './routes/audit'
+import { Route as AuthRouteImport } from './routes/auth'
 import { Route as DepartmentsRouteImport } from './routes/departments'
 import { Route as ItemsRouteImport } from './routes/items'
 import { Route as PlatformRouteImport } from './routes/platform'
 import { Route as ReportsRouteImport } from './routes/reports'
-import { Route as StockLevelsRouteImport } from './routes/stock-levels'
 import { Route as StockInRouteImport } from './routes/stock-in'
+import { Route as StockLevelsRouteImport } from './routes/stock-levels'
 import { Route as StockOutRouteImport } from './routes/stock-out'
 import { Route as UsersRouteImport } from './routes/users'
 
@@ -26,14 +26,14 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AuthRoute = AuthRouteImport.update({
-  id: '/auth',
-  path: '/auth',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const AuditRoute = AuditRouteImport.update({
   id: '/audit',
   path: '/audit',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthRoute = AuthRouteImport.update({
+  id: '/auth',
+  path: '/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DepartmentsRoute = DepartmentsRouteImport.update({
@@ -56,14 +56,14 @@ const ReportsRoute = ReportsRouteImport.update({
   path: '/reports',
   getParentRoute: () => rootRouteImport,
 } as any)
-const StockLevelsRoute = StockLevelsRouteImport.update({
-  id: '/stock-levels',
-  path: '/stock-levels',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const StockInRoute = StockInRouteImport.update({
   id: '/stock-in',
   path: '/stock-in',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StockLevelsRoute = StockLevelsRouteImport.update({
+  id: '/stock-levels',
+  path: '/stock-levels',
   getParentRoute: () => rootRouteImport,
 } as any)
 const StockOutRoute = StockOutRouteImport.update({
@@ -79,41 +79,41 @@ const UsersRoute = UsersRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/auth': typeof AuthRoute
   '/audit': typeof AuditRoute
+  '/auth': typeof AuthRoute
   '/departments': typeof DepartmentsRoute
   '/items': typeof ItemsRoute
   '/platform': typeof PlatformRoute
   '/reports': typeof ReportsRoute
-  '/stock-levels': typeof StockLevelsRoute
   '/stock-in': typeof StockInRoute
+  '/stock-levels': typeof StockLevelsRoute
   '/stock-out': typeof StockOutRoute
   '/users': typeof UsersRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/auth': typeof AuthRoute
   '/audit': typeof AuditRoute
+  '/auth': typeof AuthRoute
   '/departments': typeof DepartmentsRoute
   '/items': typeof ItemsRoute
   '/platform': typeof PlatformRoute
   '/reports': typeof ReportsRoute
-  '/stock-levels': typeof StockLevelsRoute
   '/stock-in': typeof StockInRoute
+  '/stock-levels': typeof StockLevelsRoute
   '/stock-out': typeof StockOutRoute
   '/users': typeof UsersRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/auth': typeof AuthRoute
   '/audit': typeof AuditRoute
+  '/auth': typeof AuthRoute
   '/departments': typeof DepartmentsRoute
   '/items': typeof ItemsRoute
   '/platform': typeof PlatformRoute
   '/reports': typeof ReportsRoute
-  '/stock-levels': typeof StockLevelsRoute
   '/stock-in': typeof StockInRoute
+  '/stock-levels': typeof StockLevelsRoute
   '/stock-out': typeof StockOutRoute
   '/users': typeof UsersRoute
 }
@@ -121,54 +121,54 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/auth'
     | '/audit'
+    | '/auth'
     | '/departments'
     | '/items'
     | '/platform'
     | '/reports'
-    | '/stock-levels'
     | '/stock-in'
+    | '/stock-levels'
     | '/stock-out'
     | '/users'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/auth'
     | '/audit'
+    | '/auth'
     | '/departments'
     | '/items'
     | '/platform'
     | '/reports'
-    | '/stock-levels'
     | '/stock-in'
+    | '/stock-levels'
     | '/stock-out'
     | '/users'
   id:
     | '__root__'
     | '/'
-    | '/auth'
     | '/audit'
+    | '/auth'
     | '/departments'
     | '/items'
     | '/platform'
     | '/reports'
-    | '/stock-levels'
     | '/stock-in'
+    | '/stock-levels'
     | '/stock-out'
     | '/users'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  AuthRoute: typeof AuthRoute
   AuditRoute: typeof AuditRoute
+  AuthRoute: typeof AuthRoute
   DepartmentsRoute: typeof DepartmentsRoute
   ItemsRoute: typeof ItemsRoute
   PlatformRoute: typeof PlatformRoute
   ReportsRoute: typeof ReportsRoute
-  StockLevelsRoute: typeof StockLevelsRoute
   StockInRoute: typeof StockInRoute
+  StockLevelsRoute: typeof StockLevelsRoute
   StockOutRoute: typeof StockOutRoute
   UsersRoute: typeof UsersRoute
 }
@@ -182,18 +182,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/auth': {
-      id: '/auth'
-      path: '/auth'
-      fullPath: '/auth'
-      preLoaderRoute: typeof AuthRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/audit': {
       id: '/audit'
       path: '/audit'
       fullPath: '/audit'
       preLoaderRoute: typeof AuditRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth': {
+      id: '/auth'
+      path: '/auth'
+      fullPath: '/auth'
+      preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/departments': {
@@ -224,18 +224,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ReportsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/stock-levels': {
-      id: '/stock-levels'
-      path: '/stock-levels'
-      fullPath: '/stock-levels'
-      preLoaderRoute: typeof StockLevelsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/stock-in': {
       id: '/stock-in'
       path: '/stock-in'
       fullPath: '/stock-in'
       preLoaderRoute: typeof StockInRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/stock-levels': {
+      id: '/stock-levels'
+      path: '/stock-levels'
+      fullPath: '/stock-levels'
+      preLoaderRoute: typeof StockLevelsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/stock-out': {
@@ -257,14 +257,14 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  AuthRoute: AuthRoute,
   AuditRoute: AuditRoute,
+  AuthRoute: AuthRoute,
   DepartmentsRoute: DepartmentsRoute,
   ItemsRoute: ItemsRoute,
   PlatformRoute: PlatformRoute,
   ReportsRoute: ReportsRoute,
-  StockLevelsRoute: StockLevelsRoute,
   StockInRoute: StockInRoute,
+  StockLevelsRoute: StockLevelsRoute,
   StockOutRoute: StockOutRoute,
   UsersRoute: UsersRoute,
 }

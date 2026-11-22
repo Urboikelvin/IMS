@@ -2,7 +2,14 @@ import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { RequireRole } from "@/components/RequireRole";
-import { DataTable, EmptyRow, Field, Panel, SelectInput, TextInput } from "@/components/inventory-ui";
+import {
+  DataTable,
+  EmptyRow,
+  Field,
+  Panel,
+  SelectInput,
+  TextInput,
+} from "@/components/inventory-ui";
 import { fetchAuditLog, fetchProfiles } from "@/lib/inventory";
 import { APP_NAME } from "@/lib/brand";
 
@@ -10,9 +17,15 @@ export const Route = createFileRoute("/audit")({
   head: () => ({
     meta: [
       { title: `Audit Log • ${APP_NAME}` },
-      { name: "description", content: "Every action taken across the platform, for Head Staff and Super Admin." },
+      {
+        name: "description",
+        content: "Every action taken across the platform, for Head Staff and Super Admin.",
+      },
       { property: "og:title", content: `Audit Log • ${APP_NAME}` },
-      { property: "og:description", content: "Full transparency into every change made across your inventory." },
+      {
+        property: "og:description",
+        content: "Full transparency into every change made across your inventory.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -67,7 +80,10 @@ function AuditPage() {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
 
-  const actions = useMemo(() => Array.from(new Set((log.data ?? []).map((e) => e.action))).sort(), [log.data]);
+  const actions = useMemo(
+    () => Array.from(new Set((log.data ?? []).map((e) => e.action))).sort(),
+    [log.data],
+  );
 
   const filtered = useMemo(() => {
     return (log.data ?? []).filter((entry) => {
@@ -119,11 +135,15 @@ function AuditPage() {
                 <td className="whitespace-nowrap px-6 py-3 font-mono text-xs text-muted-foreground">
                   {new Date(entry.created_at).toLocaleString()}
                 </td>
-                <td className="px-6 py-3">{entry.user_id ? profileName.get(entry.user_id) ?? "—" : "System"}</td>
+                <td className="px-6 py-3">
+                  {entry.user_id ? (profileName.get(entry.user_id) ?? "—") : "System"}
+                </td>
                 <td className={`px-6 py-3 font-medium ${actionTone(entry.action)}`}>
                   {ACTION_LABEL[entry.action] ?? entry.action}
                 </td>
-                <td className="px-6 py-3 text-xs text-muted-foreground">{summarizeDetails(entry.details)}</td>
+                <td className="px-6 py-3 text-xs text-muted-foreground">
+                  {summarizeDetails(entry.details)}
+                </td>
               </tr>
             ))
           )}

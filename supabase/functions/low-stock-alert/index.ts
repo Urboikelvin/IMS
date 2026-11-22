@@ -48,7 +48,10 @@ Deno.serve(async (req: Request) => {
   const fromEmail = Deno.env.get("LOW_STOCK_FROM_EMAIL") ?? "onboarding@resend.dev";
   if (!resendApiKey) return new Response("RESEND_API_KEY is not configured", { status: 500 });
 
-  const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  const supabase = createClient(
+    Deno.env.get("SUPABASE_URL")!,
+    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+  );
 
   // item → department → organization. Everything below is scoped by these ids,
   // taken from the database, not from anything the caller could influence.
@@ -66,25 +69,39 @@ Deno.serve(async (req: Request) => {
     .maybeSingle();
   if (deptError || !dept) return new Response("Department not found", { status: 404 });
 
-  const { data: org } = await supabase.from("organizations").select("name, status").eq("id", dept.organization_id).maybeSingle();
-  if (!org || org.status !== "active") return new Response("Organization inactive — nothing sent", { status: 200 });
+  const { data: org } = await supabase
+    .from("organizations")
+    .select("name, status")
+    .eq("id", dept.organization_id)
+    .maybeSingle();
+  if (!org || org.status !== "active")
+    return new Response("Organization inactive — nothing sent", { status: 200 });
 
   const { data: roleRows, error: roleError } = await supabase
     .from("user_roles")
     .select("user_id, role, department_id")
     .eq("organization_id", dept.organization_id)
     .in("role", ["super_admin", "head_staff", "admin"]);
-  if (roleError) return new Response(`Failed to load recipients: ${roleError.message}`, { status: 500 });
+  if (roleError)
+    return new Response(`Failed to load recipients: ${roleError.message}`, { status: 500 });
 
   const recipientIds = (roleRows ?? [])
     .filter((r) => r.role !== "admin" || r.department_id === item.department_id)
     .map((r) => r.user_id);
   if (recipientIds.length === 0) return new Response("No recipients to notify", { status: 200 });
 
-  const { data: profiles, error: profileError } = await supabase.from("profiles").select("email").in("id", recipientIds);
-  if (profileError) return new Response(`Failed to load recipient emails: ${profileError.message}`, { status: 500 });
+  const { data: profiles, error: profileError } = await supabase
+    .from("profiles")
+    .select("email")
+    .in("id", recipientIds);
+  if (profileError)
+    return new Response(`Failed to load recipient emails: ${profileError.message}`, {
+      status: 500,
+    });
 
-  const emails = Array.from(new Set((profiles ?? []).map((p) => (p.email ?? "").trim().toLowerCase()).filter(Boolean)));
+  const emails = Array.from(
+    new Set((profiles ?? []).map((p) => (p.email ?? "").trim().toLowerCase()).filter(Boolean)),
+  );
   if (emails.length === 0) return new Response("No recipient emails on file", { status: 200 });
 
   const unitText = escapeHtml(unit ?? "");
@@ -122,13 +139,21 @@ Deno.serve(async (req: Request) => {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${resendApiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from: fromEmail, to: [emails[i]], subject: `Low stock: ${item_name} (${org.name})`, html }),
+      body: JSON.stringify({
+        from: fromEmail,
+        to: [emails[i]],
+        subject: `Low stock: ${item_name} (${org.name})`,
+        html,
+      }),
     });
     if (res.ok) sent++;
     else failures.push(`${emails[i]}: ${(await res.text()).slice(0, 200)}`);
   }
 
-  if (sent === 0) return new Response(`Resend rejected every recipient: ${failures.join(" | ")}`, { status: 502 });
+  if (sent === 0)
+    return new Response(`Resend rejected every recipient: ${failures.join(" | ")}`, {
+      status: 502,
+    });
   return new Response(JSON.stringify({ sent, failed: failures.length }), {
     status: 200,
     headers: { "Content-Type": "application/json" },
@@ -148,5 +173,9 @@ function safeEqual(a: string, b: string): boolean {
 }
 
 function escapeHtml(s: string): string {
-  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  return s
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
 }

@@ -324,6 +324,34 @@ begin
     failures := failures || 'T25 signed-in users have lost a right the app needs (insert stock in/out or items, update items, or save billing details)';
   end if;
 
+  -- T26: signed-out visitors can't run any of the permission / admin functions
+  checks := checks + 1;
+  foreach t in array array[
+    'public.has_role(uuid, public.app_role)', 'public.is_head_staff_or_above(uuid)',
+    'public.is_platform_admin()', 'public.my_org_id()', 'public.active_org_id()',
+    'public.dept_in_my_org(uuid)', 'public.shares_org_with(uuid)',
+    'public.can_view_department(uuid, uuid)', 'public.is_dept_admin_or_above(uuid, uuid)',
+    'public.get_user_department(uuid)', 'public.platform_org_overview()',
+    'public.record_client_payment(uuid, numeric, date, integer, text, text, boolean)',
+    'public.void_client_payment(uuid)', 'public.write_audit(uuid, text, text, uuid, jsonb)',
+    'public.consume_rate_limit(uuid, text, integer, integer)'
+  ] loop
+    if has_function_privilege('anon', t::regprocedure, 'EXECUTE') then
+      failures := failures || format('T26 signed-out visitors must not be able to run %s (re-apply 20260824155457_32d55067-a7f4-46f7-a481-f10e82e25fa9.sql and 20261104110000_tighten_privileges.sql)', t);
+    end if;
+  end loop;
+
+  -- T27: ...while signed-in users keep the helpers the row-level-security policies call
+  checks := checks + 1;
+  foreach t in array array[
+    'public.has_role(uuid, public.app_role)', 'public.is_head_staff_or_above(uuid)',
+    'public.is_platform_admin()', 'public.active_org_id()', 'public.can_view_department(uuid, uuid)'
+  ] loop
+    if not has_function_privilege('authenticated', t::regprocedure, 'EXECUTE') then
+      failures := failures || format('T27 signed-in users have lost the right to run %s, so the app would break', t);
+    end if;
+  end loop;
+
   -- ==========================================================================
   -- Report. Raising an error is what rolls every test row back.
   -- ==========================================================================

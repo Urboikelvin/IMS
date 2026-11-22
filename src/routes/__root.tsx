@@ -37,7 +37,7 @@ function NotFoundComponent() {
   );
 }
 
-function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
+function ErrorComponent({ error, reset }: { error: unknown; reset: () => void }) {
   console.error(error);
   const router = useRouter();
   useEffect(() => {
@@ -47,7 +47,9 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
-        <h1 className="text-xl font-semibold tracking-tight text-foreground">This page didn't load</h1>
+        <h1 className="text-xl font-semibold tracking-tight text-foreground">
+          This page didn't load
+        </h1>
         <p className="mt-2 text-sm text-muted-foreground">
           Something went wrong on our end. You can try refreshing or head back home.
         </p>
@@ -81,7 +83,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { title: APP_NAME },
       { name: "description", content: "Stock control and daily issuance for your operations." },
       { property: "og:title", content: APP_NAME },
-      { property: "og:description", content: "Stock control and daily issuance for your operations." },
+      {
+        property: "og:description",
+        content: "Stock control and daily issuance for your operations.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "robots", content: "noindex" },
@@ -141,7 +146,8 @@ function RootComponent() {
       if (event !== "SIGNED_IN" && event !== "USER_UPDATED") return;
 
       const userId = session?.user.id ?? null;
-      if (event === "SIGNED_IN" && cachedFor.current && userId !== cachedFor.current) queryClient.clear();
+      if (event === "SIGNED_IN" && cachedFor.current && userId !== cachedFor.current)
+        queryClient.clear();
       if (userId) cachedFor.current = userId;
       router.invalidate();
       queryClient.invalidateQueries();

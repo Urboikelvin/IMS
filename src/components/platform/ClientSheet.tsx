@@ -1,7 +1,13 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { Field, TextInput } from "@/components/inventory-ui";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { localDateString } from "@/lib/inventory";
 import {
@@ -40,13 +46,25 @@ export function ClientSheet({
   return (
     <Sheet open={!!org} onOpenChange={(open) => !open && onClose()}>
       <SheetContent side="right" className="w-full gap-0 overflow-y-auto p-0 sm:max-w-xl">
-        {org ? <ClientPanel key={org.id} data={data} org={org} tab={tab} onTabChange={onTabChange} /> : null}
+        {org ? (
+          <ClientPanel key={org.id} data={data} org={org} tab={tab} onTabChange={onTabChange} />
+        ) : null}
       </SheetContent>
     </Sheet>
   );
 }
 
-function ClientPanel({ data, org, tab, onTabChange }: { data: PlatformData; org: OrgRow; tab: ClientTab; onTabChange: (tab: ClientTab) => void }) {
+function ClientPanel({
+  data,
+  org,
+  tab,
+  onTabChange,
+}: {
+  data: PlatformData;
+  org: OrgRow;
+  tab: ClientTab;
+  onTabChange: (tab: ClientTab) => void;
+}) {
   const health = subscriptionHealth(org);
   const suspended = org.status === "suspended";
 
@@ -66,7 +84,8 @@ function ClientPanel({ data, org, tab, onTabChange }: { data: PlatformData; org:
           <StatusPill tone={health.tone}>{health.label}</StatusPill>
         </div>
         <SheetDescription>
-          {[org.contact_name, org.contact_email, org.contact_phone].filter(Boolean).join(" · ") || "No contact details yet"}
+          {[org.contact_name, org.contact_email, org.contact_phone].filter(Boolean).join(" · ") ||
+            "No contact details yet"}
         </SheetDescription>
         <div className="pt-2">
           <button
@@ -74,7 +93,9 @@ function ClientPanel({ data, org, tab, onTabChange }: { data: PlatformData; org:
             onClick={toggleStatus}
             disabled={data.setStatus.isPending}
             className={`rounded-lg border px-3 py-1.5 text-sm font-semibold transition-colors disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
-              suspended ? "border-border hover:bg-secondary" : "border-danger-border text-danger-strong hover:bg-danger-surface"
+              suspended
+                ? "border-border hover:bg-secondary"
+                : "border-danger-border text-danger-strong hover:bg-danger-surface"
             }`}
           >
             {suspended ? "Reactivate access" : "Suspend access"}
@@ -105,7 +126,9 @@ function ClientPanel({ data, org, tab, onTabChange }: { data: PlatformData; org:
 function BillingNotReady() {
   return (
     <p className="rounded-lg bg-warning-surface px-4 py-3 text-sm text-warning-strong">
-      Billing isn't set up on this database yet. Apply the migration <span className="font-mono">20261103180000_platform_billing_and_activity.sql</span>, then reload.
+      Billing isn't set up on this database yet. Apply the migration{" "}
+      <span className="font-mono">20261103180000_platform_billing_and_activity.sql</span>, then
+      reload.
     </p>
   );
 }
@@ -131,7 +154,10 @@ function BillingTab({ data, org }: { data: PlatformData; org: OrgRow }) {
 
   const suggested = fee > 0 ? String(suggestedPayment(fee, months)) : "";
   const amountText = touched ? amount : suggested;
-  const preview = extend && paidOn ? formatDay(renewalAfterPayment(org.subscription_ends_on, paidOn, months)) : null;
+  const preview =
+    extend && paidOn
+      ? formatDay(renewalAfterPayment(org.subscription_ends_on, paidOn, months))
+      : null;
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -152,8 +178,11 @@ function BillingTab({ data, org }: { data: PlatformData; org: OrgRow }) {
   }
 
   function voidPayment(id: string, amountValue: number, extended: boolean, monthsCovered: number) {
-    const consequence = extended ? ` The renewal date moves back ${plural(monthsCovered, "month")}.` : "";
-    if (confirm(`Void this ${formatNaira(amountValue)} payment?${consequence}`)) data.voidPayment.mutate(id);
+    const consequence = extended
+      ? ` The renewal date moves back ${plural(monthsCovered, "month")}.`
+      : "";
+    if (confirm(`Void this ${formatNaira(amountValue)} payment?${consequence}`))
+      data.voidPayment.mutate(id);
   }
 
   return (
@@ -161,7 +190,9 @@ function BillingTab({ data, org }: { data: PlatformData; org: OrgRow }) {
       <dl className="grid gap-4 sm:grid-cols-3">
         <div>
           <dt className="text-sm text-muted-foreground">Monthly fee</dt>
-          <dd className="text-lg font-bold tabular-nums">{fee > 0 ? formatNaira(fee) : "Not set"}</dd>
+          <dd className="text-lg font-bold tabular-nums">
+            {fee > 0 ? formatNaira(fee) : "Not set"}
+          </dd>
         </div>
         <div>
           <dt className="text-sm text-muted-foreground">Paid until</dt>
@@ -208,18 +239,33 @@ function BillingTab({ data, org }: { data: PlatformData; org: OrgRow }) {
             <TextInput type="date" value={paidOn} onChange={(e) => setPaidOn(e.target.value)} />
           </Field>
           <Field label="Reference">
-            <TextInput value={reference} onChange={(e) => setReference(e.target.value)} placeholder="Transfer ref (optional)" />
+            <TextInput
+              value={reference}
+              onChange={(e) => setReference(e.target.value)}
+              placeholder="Transfer ref (optional)"
+            />
           </Field>
         </div>
         <Field label="Note">
-          <TextInput value={note} onChange={(e) => setNote(e.target.value)} placeholder="Optional" />
+          <TextInput
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder="Optional"
+          />
         </Field>
         <label className="flex items-start gap-3 text-sm">
-          <input type="checkbox" checked={extend} onChange={(e) => setExtend(e.target.checked)} className="mt-0.5 size-4 accent-[var(--color-accent)]" />
+          <input
+            type="checkbox"
+            checked={extend}
+            onChange={(e) => setExtend(e.target.checked)}
+            className="mt-0.5 size-4 accent-[var(--color-accent)]"
+          />
           <span>
             Move the renewal date forward
             <span className="block text-xs text-muted-foreground">
-              {preview ? `New renewal date: ${preview}` : "Untick this when logging an old payment, so the current date stays as it is."}
+              {preview
+                ? `New renewal date: ${preview}`
+                : "Untick this when logging an old payment, so the current date stays as it is."}
             </span>
           </span>
         </label>
@@ -233,13 +279,20 @@ function BillingTab({ data, org }: { data: PlatformData; org: OrgRow }) {
       </form>
 
       <section aria-labelledby="ledger-heading">
-        <h3 id="ledger-heading" className="mb-2 text-sm font-bold">Payment history</h3>
+        <h3 id="ledger-heading" className="mb-2 text-sm font-bold">
+          Payment history
+        </h3>
         {!ledger || ledger.rows.length === 0 ? (
-          <p className="rounded-lg bg-secondary px-4 py-6 text-center text-sm text-muted-foreground">No payments recorded for this client yet.</p>
+          <p className="rounded-lg bg-secondary px-4 py-6 text-center text-sm text-muted-foreground">
+            No payments recorded for this client yet.
+          </p>
         ) : (
           <ul className="divide-y divide-border rounded-xl border border-border">
             {ledger.rows.map((p) => (
-              <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+              <li
+                key={p.id}
+                className="flex flex-wrap items-center justify-between gap-2 px-4 py-3"
+              >
                 <div>
                   <p className="text-sm font-semibold tabular-nums">{formatNaira(p.amount)}</p>
                   <p className="text-xs text-muted-foreground">
@@ -302,7 +355,9 @@ function UsageTab({ data, org }: { data: PlatformData; org: OrgRow }) {
           </div>
         ))}
       </dl>
-      <p className="text-xs text-muted-foreground">You see counts and activity only, never a client's stock records.</p>
+      <p className="text-xs text-muted-foreground">
+        You see counts and activity only, never a client's stock records.
+      </p>
     </div>
   );
 }
@@ -321,7 +376,9 @@ function DetailsTab({ data, org }: { data: PlatformData; org: OrgRow }) {
     monthlyFee: billing && billing.monthly_fee > 0 ? String(billing.monthly_fee) : "",
     billingNotes: billing?.billing_notes ?? "",
   });
-  const set = (key: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm({ ...form, [key]: e.target.value });
+  const set =
+    (key: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+      setForm({ ...form, [key]: e.target.value });
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -350,14 +407,27 @@ function DetailsTab({ data, org }: { data: PlatformData; org: OrgRow }) {
 
       <div className="grid gap-4 border-t border-border pt-5 sm:grid-cols-2">
         <Field label="Plan name">
-          <TextInput value={form.planName} onChange={set("planName")} disabled={!data.billingReady} />
+          <TextInput
+            value={form.planName}
+            onChange={set("planName")}
+            disabled={!data.billingReady}
+          />
         </Field>
         <Field label="Monthly fee (₦)">
-          <TextInput value={form.monthlyFee} onChange={set("monthlyFee")} inputMode="decimal" disabled={!data.billingReady} />
+          <TextInput
+            value={form.monthlyFee}
+            onChange={set("monthlyFee")}
+            inputMode="decimal"
+            disabled={!data.billingReady}
+          />
         </Field>
       </div>
       <Field label="Subscription ends on">
-        <TextInput type="date" value={form.subscriptionEndsOn} onChange={set("subscriptionEndsOn")} />
+        <TextInput
+          type="date"
+          value={form.subscriptionEndsOn}
+          onChange={set("subscriptionEndsOn")}
+        />
       </Field>
       <Field label="Private notes">
         <textarea

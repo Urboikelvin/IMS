@@ -20,13 +20,13 @@ export function RequireAuth({ children }: { children: ReactNode }) {
     supabase.auth.getSession().then(({ data }) => {
       if (!active) return;
       if (data.session) {
-        setMustChange(data.session.user.app_metadata?.must_change_password === true);
+        setMustChange(data.session.user.app_metadata?.["must_change_password"] === true);
         setAccountEmail(data.session.user.email ?? undefined);
         setState("ok");
       } else navigate({ to: "/auth", replace: true });
     });
     const { data: subscription } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (session) setMustChange(session.user.app_metadata?.must_change_password === true);
+      if (session) setMustChange(session.user.app_metadata?.["must_change_password"] === true);
     });
     return () => {
       active = false;
@@ -39,7 +39,8 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   // A platform admin with no organization role has nothing to see outside the
   // clients console, so send them straight there.
   const platformOnly = isPlatformAdmin && role === null;
-  const onPlatformPath = typeof window !== "undefined" && window.location.pathname.startsWith("/platform");
+  const onPlatformPath =
+    typeof window !== "undefined" && window.location.pathname.startsWith("/platform");
 
   useEffect(() => {
     if (state === "ok" && !isLoading && platformOnly && !onPlatformPath) {
@@ -50,12 +51,15 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   if (state === "loading" || isLoading || (platformOnly && !onPlatformPath)) {
     return (
       <div className="grid min-h-screen place-items-center bg-background">
-        <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Loading…</p>
+        <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+          Loading…
+        </p>
       </div>
     );
   }
 
-  if (mustChange) return <MustChangePassword email={accountEmail} onDone={() => setMustChange(false)} />;
+  if (mustChange)
+    return <MustChangePassword email={accountEmail} onDone={() => setMustChange(false)} />;
 
   // The platform owner is never locked out by a client's suspension.
   if (isSuspended && !isPlatformAdmin) return <SuspendedAccess />;

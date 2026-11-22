@@ -1,12 +1,25 @@
 import { useMemo, useState } from "react";
 import { Search } from "lucide-react";
-import { formatDay, formatNaira, plural, relativeTime, subscriptionHealth, usageSignal } from "@/lib/platform";
+import {
+  formatDay,
+  formatNaira,
+  plural,
+  relativeTime,
+  subscriptionHealth,
+  usageSignal,
+} from "@/lib/platform";
 import { StatusPill, ThinBar } from "./ui";
 import type { PlatformData } from "./usePlatformData";
 
 type Filter = "all" | "attention" | "active" | "suspended";
 
-export function ClientsTable({ data, onOpen }: { data: PlatformData; onOpen: (orgId: string) => void }) {
+export function ClientsTable({
+  data,
+  onOpen,
+}: {
+  data: PlatformData;
+  onOpen: (orgId: string) => void;
+}) {
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
 
@@ -36,7 +49,9 @@ export function ClientsTable({ data, onOpen }: { data: PlatformData; onOpen: (or
     if (filter === "active" && r.org.status !== "active") return false;
     if (filter === "suspended" && r.org.status !== "suspended") return false;
     if (!needle) return true;
-    return [r.org.name, r.org.contact_name, r.org.contact_email].some((v) => v?.toLowerCase().includes(needle));
+    return [r.org.name, r.org.contact_name, r.org.contact_email].some((v) =>
+      v?.toLowerCase().includes(needle),
+    );
   });
 
   const filters: { key: Filter; label: string }[] = [
@@ -53,7 +68,10 @@ export function ClientsTable({ data, onOpen }: { data: PlatformData; onOpen: (or
           Clients <span className="ml-1 font-normal text-muted-foreground">{counts.all}</span>
         </h2>
         <div className="relative w-full sm:w-64">
-          <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Search
+            aria-hidden="true"
+            className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+          />
           <input
             type="search"
             value={query}
@@ -65,7 +83,11 @@ export function ClientsTable({ data, onOpen }: { data: PlatformData; onOpen: (or
         </div>
       </div>
 
-      <div role="group" aria-label="Filter clients" className="flex flex-wrap gap-2 border-b border-border px-6 py-3">
+      <div
+        role="group"
+        aria-label="Filter clients"
+        className="flex flex-wrap gap-2 border-b border-border px-6 py-3"
+      >
         {filters.map((f) => (
           <button
             key={f.key}
@@ -73,7 +95,9 @@ export function ClientsTable({ data, onOpen }: { data: PlatformData; onOpen: (or
             aria-pressed={filter === f.key}
             onClick={() => setFilter(f.key)}
             className={`rounded-full px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
-              filter === f.key ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground hover:text-foreground"
+              filter === f.key
+                ? "bg-primary text-primary-foreground"
+                : "bg-secondary text-muted-foreground hover:text-foreground"
             }`}
           >
             {f.label} <span className="tabular-nums opacity-70">{counts[f.key]}</span>
@@ -85,26 +109,48 @@ export function ClientsTable({ data, onOpen }: { data: PlatformData; onOpen: (or
         <table className="w-full min-w-[720px] text-left text-sm">
           <thead>
             <tr className="border-b border-border text-xs font-medium text-muted-foreground">
-              <th scope="col" className="px-6 py-3">Client</th>
-              <th scope="col" className="px-4 py-3">Subscription</th>
-              <th scope="col" className="px-4 py-3">Monthly fee</th>
-              <th scope="col" className="px-6 py-3">Usage</th>
+              <th scope="col" className="px-6 py-3">
+                Client
+              </th>
+              <th scope="col" className="px-4 py-3">
+                Subscription
+              </th>
+              <th scope="col" className="px-4 py-3">
+                Monthly fee
+              </th>
+              <th scope="col" className="px-6 py-3">
+                Usage
+              </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
             {data.loading ? (
-              <tr><td colSpan={4} className="px-6 py-10 text-center text-muted-foreground">Loading clients…</td></tr>
+              <tr>
+                <td colSpan={4} className="px-6 py-10 text-center text-muted-foreground">
+                  Loading clients…
+                </td>
+              </tr>
             ) : data.loadError ? (
-              <tr><td colSpan={4} className="px-6 py-10 text-center text-destructive">{data.loadError}</td></tr>
+              <tr>
+                <td colSpan={4} className="px-6 py-10 text-center text-destructive">
+                  {data.loadError}
+                </td>
+              </tr>
             ) : visible.length === 0 ? (
               <tr>
                 <td colSpan={4} className="px-6 py-10 text-center text-muted-foreground">
-                  {rows.length === 0 ? "No clients yet. Use New client to onboard your first one." : "No clients match."}
+                  {rows.length === 0
+                    ? "No clients yet. Use New client to onboard your first one."
+                    : "No clients match."}
                 </td>
               </tr>
             ) : (
               visible.map(({ org, health, usage, stats, fee, plan }) => (
-                <tr key={org.id} onClick={() => onOpen(org.id)} className="cursor-pointer align-top transition-colors hover:bg-secondary/60">
+                <tr
+                  key={org.id}
+                  onClick={() => onOpen(org.id)}
+                  className="cursor-pointer align-top transition-colors hover:bg-secondary/60"
+                >
                   <td className="px-6 py-4">
                     <button
                       type="button"
@@ -123,20 +169,31 @@ export function ClientsTable({ data, onOpen }: { data: PlatformData; onOpen: (or
                         ? health.detail
                         : `${health.detail} · ends ${formatDay(org.subscription_ends_on)}`}
                     </p>
-                    {health.daysLeft !== null && health.daysLeft >= 0 && health.key !== "suspended" ? (
+                    {health.daysLeft !== null &&
+                    health.daysLeft >= 0 &&
+                    health.key !== "suspended" ? (
                       <div className="mt-2 w-40">
                         <ThinBar fraction={health.daysLeft / 30} tone={health.tone} />
                       </div>
                     ) : null}
                   </td>
                   <td className="px-4 py-4 font-medium tabular-nums">
-                    {fee > 0 ? formatNaira(fee) : <span className="font-normal text-muted-foreground">Not set</span>}
+                    {fee > 0 ? (
+                      formatNaira(fee)
+                    ) : (
+                      <span className="font-normal text-muted-foreground">Not set</span>
+                    )}
                   </td>
                   <td className="px-6 py-4">
-                    <span className={`font-medium ${usage.tone === "warn" ? "text-warning-strong" : ""}`}>{usage.label}</span>
+                    <span
+                      className={`font-medium ${usage.tone === "warn" ? "text-warning-strong" : ""}`}
+                    >
+                      {usage.label}
+                    </span>
                     <p className="mt-0.5 text-xs text-muted-foreground">
-                      {plural(stats?.user_count ?? 0, "person").replace("persons", "people")} · {plural(stats?.item_count ?? 0, "item")} ·
-                      last active {relativeTime(stats?.last_activity ?? null)}
+                      {plural(stats?.user_count ?? 0, "person").replace("persons", "people")} ·{" "}
+                      {plural(stats?.item_count ?? 0, "item")} · last active{" "}
+                      {relativeTime(stats?.last_activity ?? null)}
                     </p>
                   </td>
                 </tr>

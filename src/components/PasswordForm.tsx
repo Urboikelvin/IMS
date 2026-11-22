@@ -10,7 +10,7 @@ export function PasswordForm({
   busyLabel = "Saving…",
   onSubmit,
 }: {
-  email?: string;
+  email?: string | undefined;
   submitLabel: string;
   busyLabel?: string;
   onSubmit: (password: string) => Promise<void>;
@@ -56,7 +56,9 @@ export function PasswordForm({
           required
         />
       </Field>
-      <p className="-mt-1 text-xs text-muted-foreground">At least {MIN_PASSWORD_LENGTH} characters. A few random words is a good choice.</p>
+      <p className="-mt-1 text-xs text-muted-foreground">
+        At least {MIN_PASSWORD_LENGTH} characters. A few random words is a good choice.
+      </p>
       <SubmitButton disabled={busy}>{busy ? busyLabel : submitLabel}</SubmitButton>
     </form>
   );

@@ -11,7 +11,9 @@ const pillTone: Record<Tone, string> = {
 /** A status in words, with a dot. The words carry the meaning; the colour only reinforces it. */
 export function StatusPill({ tone, children }: { tone: Tone; children: ReactNode }) {
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${pillTone[tone]}`}>
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${pillTone[tone]}`}
+    >
       <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
       {children}
     </span>
@@ -42,7 +44,7 @@ export const dotTone: Record<Tone, string> = {
   muted: "bg-subtle",
 };
 
-export function SectionTitle({ title, hint }: { title: string; hint?: string }) {
+export function SectionTitle({ title, hint }: { title: string; hint?: string | undefined }) {
   return (
     <div>
       <h2 className="text-base font-bold">{title}</h2>

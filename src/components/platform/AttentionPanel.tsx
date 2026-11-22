@@ -29,8 +29,13 @@ export function AttentionPanel({
   return (
     <section className="panel flex flex-col" aria-labelledby="attention-heading">
       <div className="border-b border-border px-6 py-4">
-        <h2 id="attention-heading" className="sr-only">Needs attention</h2>
-        <SectionTitle title="Needs attention" hint={items.length ? `${plural(items.length, "item")} to look at` : undefined} />
+        <h2 id="attention-heading" className="sr-only">
+          Needs attention
+        </h2>
+        <SectionTitle
+          title="Needs attention"
+          hint={items.length ? `${plural(items.length, "item")} to look at` : undefined}
+        />
       </div>
 
       {items.length === 0 ? (
@@ -40,12 +45,27 @@ export function AttentionPanel({
       ) : (
         <ul className="divide-y divide-border">
           {items.map((item) => (
-            <li key={`${item.org.id}-${item.kind}`} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-6 py-3.5">
-              <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${dotTone[kindTone[item.kind]]}`} />
+            <li
+              key={`${item.org.id}-${item.kind}`}
+              className="flex flex-wrap items-center gap-x-4 gap-y-2 px-6 py-3.5"
+            >
+              <span
+                aria-hidden="true"
+                className={`size-2 shrink-0 rounded-full ${dotTone[kindTone[item.kind]]}`}
+              />
               <div className="min-w-0 flex-1">
                 <button
                   type="button"
-                  onClick={() => onOpen(item.org.id, item.kind === "dormant" ? "usage" : item.kind === "no_date" ? "details" : "billing")}
+                  onClick={() =>
+                    onOpen(
+                      item.org.id,
+                      item.kind === "dormant"
+                        ? "usage"
+                        : item.kind === "no_date"
+                          ? "details"
+                          : "billing",
+                    )
+                  }
                   className="truncate text-left text-sm font-semibold hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
                   {item.org.name}

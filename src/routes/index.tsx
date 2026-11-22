@@ -18,7 +18,10 @@ export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       { title: `Dashboard • ${APP_NAME}` },
-      { name: "description", content: "Real-time stock levels, low-stock alerts and recent movements." },
+      {
+        name: "description",
+        content: "Real-time stock levels, low-stock alerts and recent movements.",
+      },
       { property: "og:title", content: `Dashboard • ${APP_NAME}` },
       { property: "og:description", content: "Real-time stock levels and recent movements." },
       { property: "og:type", content: "website" },
@@ -47,14 +50,18 @@ function Dashboard() {
     ...(stockIn.data ?? []).map((movement) => ({ ...movement, type: "in" as const })),
     ...(stockOut.data ?? []).map((movement) => ({ ...movement, type: "out" as const })),
   ]
-    .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.created_at.localeCompare(a.created_at)))
+    .sort((a, b) =>
+      a.date < b.date ? 1 : a.date > b.date ? -1 : b.created_at.localeCompare(a.created_at),
+    )
     .slice(0, 8);
 
   return (
     <div className="flex flex-col gap-6">
       <header>
         <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Dashboard</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Live view of stock levels and daily movement.</p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Live view of stock levels and daily movement.
+        </p>
       </header>
 
       {lowStock.length > 0 ? (
@@ -69,10 +76,14 @@ function Dashboard() {
                 .slice(0, 3)
                 .map((item) => item.name)
                 .join(", ")}
-              {lowStock.length > 3 ? `, and ${lowStock.length - 3} more` : ""} — restock soon to avoid running out.
+              {lowStock.length > 3 ? `, and ${lowStock.length - 3} more` : ""} — restock soon to
+              avoid running out.
             </p>
           </div>
-          <a href="#low-stock-alerts" className="shrink-0 text-xs font-bold uppercase tracking-wider text-danger-strong underline">
+          <a
+            href="#low-stock-alerts"
+            className="shrink-0 text-xs font-bold uppercase tracking-wider text-danger-strong underline"
+          >
             View list
           </a>
         </div>
@@ -81,7 +92,12 @@ function Dashboard() {
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="Total items" value={list.length} hint="tracked SKUs" />
         <StatCard label="Stock value" value={formatMoney(stockValue)} />
-        <StatCard label="Low stock" value={lowStock.length} hint="at/below reorder" tone={lowStock.length ? "danger" : "default"} />
+        <StatCard
+          label="Low stock"
+          value={lowStock.length}
+          hint="at/below reorder"
+          tone={lowStock.length ? "danger" : "default"}
+        />
         <StatCard label="Expiry watch" value={expiring.length} hint="60 days" />
       </div>
 
@@ -90,7 +106,10 @@ function Dashboard() {
           title="Recent activity"
           padded={false}
           action={
-            <Link to="/reports" className="text-xs font-semibold uppercase tracking-wider text-accent">
+            <Link
+              to="/reports"
+              className="text-xs font-semibold uppercase tracking-wider text-accent"
+            >
               Reports
             </Link>
           }
@@ -101,11 +120,17 @@ function Dashboard() {
             ) : (
               activity.map((movement) => (
                 <tr key={`${movement.type}-${movement.id}`}>
-                  <td className="px-6 py-3 font-medium">{byId.get(movement.item_id)?.name ?? "—"}</td>
-                  <td className="px-6 py-3">
-                    <Tag tone={movement.type === "in" ? "in" : "out"}>{movement.type === "in" ? "In" : "Out"}</Tag>
+                  <td className="px-6 py-3 font-medium">
+                    {byId.get(movement.item_id)?.name ?? "—"}
                   </td>
-                  <td className="px-6 py-3 font-mono text-xs text-muted-foreground">{movement.date}</td>
+                  <td className="px-6 py-3">
+                    <Tag tone={movement.type === "in" ? "in" : "out"}>
+                      {movement.type === "in" ? "In" : "Out"}
+                    </Tag>
+                  </td>
+                  <td className="px-6 py-3 font-mono text-xs text-muted-foreground">
+                    {movement.date}
+                  </td>
                   <td className="px-6 py-3 text-right font-mono">
                     {movement.type === "in" ? "+" : "−"}
                     {movement.quantity}
@@ -133,9 +158,13 @@ function Dashboard() {
                         <p className="font-medium">{item.name}</p>
                         <Tag tone="danger">Low</Tag>
                       </div>
-                      <p className="text-xs text-muted-foreground">Reorder at {item.reorder_threshold} {item.unit}</p>
+                      <p className="text-xs text-muted-foreground">
+                        Reorder at {item.reorder_threshold} {item.unit}
+                      </p>
                     </td>
-                    <td className="px-6 py-3 text-right font-mono font-bold text-danger-strong">{item.current_balance}</td>
+                    <td className="px-6 py-3 text-right font-mono font-bold text-danger-strong">
+                      {item.current_balance}
+                    </td>
                   </tr>
                 ))
               )}

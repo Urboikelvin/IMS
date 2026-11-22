@@ -25,10 +25,13 @@ export function SuspendedAccess() {
         </div>
         <h1 className="text-lg font-bold tracking-tight">Access suspended</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          {organization?.name ?? "Your organization"}'s access to {APP_NAME} is currently switched off. Your data is safe
-          and untouched — contact your provider to restore access.
+          {organization?.name ?? "Your organization"}'s access to {APP_NAME} is currently switched
+          off. Your data is safe and untouched — contact your provider to restore access.
         </p>
-        <button onClick={signOut} className="mt-6 text-xs font-semibold uppercase tracking-wider text-destructive">
+        <button
+          onClick={signOut}
+          className="mt-6 text-xs font-semibold uppercase tracking-wider text-destructive"
+        >
           Sign Out
         </button>
       </div>

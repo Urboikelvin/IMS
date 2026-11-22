@@ -39,7 +39,8 @@ const passwordSchema = z.string().superRefine((value, ctx) => {
   if (problem) ctx.addIssue({ code: z.ZodIssueCode.custom, message: problem });
 });
 
-const optionalText = (max: number) => z.string().trim().max(max, `Keep this under ${max} characters.`).nullish();
+const optionalText = (max: number) =>
+  z.string().trim().max(max, `Keep this under ${max} characters.`).nullish();
 
 const createUserSchema = z.object({
   name: z.string().trim().max(120, "The name is too long."),
@@ -52,11 +53,17 @@ const createUserSchema = z.object({
 const removeUserSchema = z.object({ userId: z.string().uuid() });
 
 const createOrganizationSchema = z.object({
-  name: z.string().trim().min(1, "Client name is required.").max(120, "The client name is too long."),
+  name: z
+    .string()
+    .trim()
+    .min(1, "Client name is required.")
+    .max(120, "The client name is too long."),
   contactName: optionalText(120),
   contactEmail: optionalText(254),
   contactPhone: optionalText(40),
-  subscriptionEndsOn: z.union([z.literal(""), z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a valid date.")]).nullish(),
+  subscriptionEndsOn: z
+    .union([z.literal(""), z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a valid date.")])
+    .nullish(),
   adminName: z.string().trim().max(120, "The name is too long."),
   adminEmail: emailSchema,
   adminPassword: passwordSchema,
@@ -64,7 +71,8 @@ const createOrganizationSchema = z.object({
 
 function parseInput<S extends z.ZodTypeAny>(schema: S, data: unknown): z.infer<S> {
   const result = schema.safeParse(data);
-  if (!result.success) throw new Error(result.error.issues[0]?.message ?? "That request wasn't valid.");
+  if (!result.success)
+    throw new Error(result.error.issues[0]?.message ?? "That request wasn't valid.");
   return result.data;
 }
 
@@ -121,7 +129,11 @@ async function requireOrgLeader(admin: AdminClient, userId: string) {
 }
 
 async function requirePlatformAdmin(admin: AdminClient, userId: string) {
-  const { data, error } = await admin.from("platform_admins").select("user_id").eq("user_id", userId).maybeSingle();
+  const { data, error } = await admin
+    .from("platform_admins")
+    .select("user_id")
+    .eq("user_id", userId)
+    .maybeSingle();
   if (error) throw new Error(error.message);
   if (!data) throw new Error("Forbidden: platform administrators only.");
 }
@@ -141,7 +153,9 @@ async function enforceRateLimit(admin: AdminClient, userId: string, action: stri
     _window_minutes: RATE_LIMIT_WINDOW_MINUTES,
   });
   if (error) {
-    throw new Error("The server isn't fully set up yet. Apply the latest database migration and try again.");
+    throw new Error(
+      "The server isn't fully set up yet. Apply the latest database migration and try again.",
+    );
   }
   if (data !== true) {
     throw new Error("Too many actions in a short time. Please wait a few minutes and try again.");
@@ -151,7 +165,14 @@ async function enforceRateLimit(admin: AdminClient, userId: string, action: stri
 /** Server-side audit entry for actions that run with the service key (the database records everyone else's). */
 async function recordAudit(
   admin: AdminClient,
-  entry: { userId: string; organizationId: string | null; action: string; entity: string; entityId: string | null; details: unknown },
+  entry: {
+    userId: string;
+    organizationId: string | null;
+    action: string;
+    entity: string;
+    entityId: string | null;
+    details: unknown;
+  },
 ) {
   const { error } = await admin.from("audit_log").insert({
     user_id: entry.userId,
@@ -219,12 +240,15 @@ export const createUserFn = createServerFn({ method: "POST" })
 
     // Sign-ups no longer get a default role, so grant it explicitly — tied to
     // the CALLER's organization, never one supplied by the client.
-    const { error: roleError } = await supabaseAdmin
-      .from("user_roles")
-      .upsert(
-        { user_id: newUserId, role: data.role, department_id: departmentId, organization_id: caller.organizationId },
-        { onConflict: "user_id" },
-      );
+    const { error: roleError } = await supabaseAdmin.from("user_roles").upsert(
+      {
+        user_id: newUserId,
+        role: data.role,
+        department_id: departmentId,
+        organization_id: caller.organizationId,
+      },
+      { onConflict: "user_id" },
+    );
     if (roleError) {
       // Don't leave an account that can sign in but belongs nowhere.
       await supabaseAdmin.auth.admin.deleteUser(newUserId);
@@ -279,12 +303,17 @@ export const removeUserFn = createServerFn({ method: "POST" })
       .eq("user_id", data.userId)
       .maybeSingle();
     if (protectedError) throw new Error(protectedError.message);
-    if (protectedAdmin) throw new Error("This account is a platform administrator and can't be removed from here.");
+    if (protectedAdmin)
+      throw new Error("This account is a platform administrator and can't be removed from here.");
 
     await enforceRateLimit(supabaseAdmin, context.userId, "user_remove");
 
     // Remember who this was, for the audit trail, before the login disappears.
-    const { data: profile } = await supabaseAdmin.from("profiles").select("email").eq("id", data.userId).maybeSingle();
+    const { data: profile } = await supabaseAdmin
+      .from("profiles")
+      .select("email")
+      .eq("id", data.userId)
+      .maybeSingle();
 
     // Deletes auth.users, cascading to profiles and user_roles. The per-
     // organization "last super admin" trigger still fires during the cascade.
@@ -350,7 +379,9 @@ export const createOrganizationFn = createServerFn({ method: "POST" })
       .select("id")
       .single();
     if (orgError) {
-      throw new Error(orgError.code === "23505" ? "A client with that name already exists." : orgError.message);
+      throw new Error(
+        orgError.code === "23505" ? "A client with that name already exists." : orgError.message,
+      );
     }
 
     let adminUserId: string | null = null;
@@ -371,9 +402,12 @@ export const createOrganizationFn = createServerFn({ method: "POST" })
       adminUserId = created.user?.id ?? null;
       if (!adminUserId) throw new Error("Could not create the first administrator.");
 
-      const { error: roleError } = await supabaseAdmin
-        .from("user_roles")
-        .insert({ user_id: adminUserId, role: "super_admin", department_id: null, organization_id: org.id });
+      const { error: roleError } = await supabaseAdmin.from("user_roles").insert({
+        user_id: adminUserId,
+        role: "super_admin",
+        department_id: null,
+        organization_id: org.id,
+      });
       if (roleError) throw new Error(roleError.message);
 
       await recordAudit(supabaseAdmin, {

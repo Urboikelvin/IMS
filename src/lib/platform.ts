@@ -63,8 +63,14 @@ export function plural(count: number, word: string) {
 // compared as whole calendar days in the viewer's own timezone.
 // ---------------------------------------------------------------------------
 
-function dayNumber(iso: string): number {
+/** Splits a YYYY-MM-DD string into numbers (0 for any missing part). */
+function parseYmd(iso: string): [number, number, number] {
   const [year, month, day] = iso.slice(0, 10).split("-").map(Number);
+  return [year ?? 0, month ?? 1, day ?? 1];
+}
+
+function dayNumber(iso: string): number {
+  const [year, month, day] = parseYmd(iso);
   return Date.UTC(year, month - 1, day);
 }
 
@@ -80,7 +86,9 @@ export function daysUntil(iso: string, now: Date = new Date()): number {
 /** Whole days since a timestamp (local calendar days). */
 function daysSince(timestamp: string, now: Date): number {
   const then = new Date(timestamp);
-  return Math.round((todayNumber(now) - Date.UTC(then.getFullYear(), then.getMonth(), then.getDate())) / DAY_MS);
+  return Math.round(
+    (todayNumber(now) - Date.UTC(then.getFullYear(), then.getMonth(), then.getDate())) / DAY_MS,
+  );
 }
 
 export function relativeTime(timestamp: string | null, now: Date = new Date()): string {
@@ -101,9 +109,22 @@ export function relativeTime(timestamp: string | null, now: Date = new Date()): 
 
 export function formatDay(iso: string | null): string {
   if (!iso) return "—";
-  const [year, month, day] = iso.slice(0, 10).split("-").map(Number);
-  const names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  return `${day} ${names[month - 1]} ${year}`;
+  const [year, month, day] = parseYmd(iso);
+  const names = [
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "May",
+    "Jun",
+    "Jul",
+    "Aug",
+    "Sep",
+    "Oct",
+    "Nov",
+    "Dec",
+  ];
+  return `${day} ${names[month - 1] ?? ""} ${year}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -131,18 +152,48 @@ export function subscriptionHealth(
     return { key: "suspended", label: "Suspended", detail: "Locked out", tone: "danger", daysLeft };
   }
   if (daysLeft === null) {
-    return { key: "no_date", label: "No renewal date", detail: "Set one to track this client", tone: "warn", daysLeft };
+    return {
+      key: "no_date",
+      label: "No renewal date",
+      detail: "Set one to track this client",
+      tone: "warn",
+      daysLeft,
+    };
   }
   if (daysLeft < 0) {
-    return { key: "overdue", label: "Overdue", detail: `${plural(-daysLeft, "day")} overdue`, tone: "danger", daysLeft };
+    return {
+      key: "overdue",
+      label: "Overdue",
+      detail: `${plural(-daysLeft, "day")} overdue`,
+      tone: "danger",
+      daysLeft,
+    };
   }
   if (daysLeft === 0) {
-    return { key: "expiring", label: "Ends today", detail: "Renewal due today", tone: "warn", daysLeft };
+    return {
+      key: "expiring",
+      label: "Ends today",
+      detail: "Renewal due today",
+      tone: "warn",
+      daysLeft,
+    };
   }
   if (daysLeft <= EXPIRING_WITHIN_DAYS) {
-    return { key: "expiring", label: "Renews soon", detail: `${plural(daysLeft, "day")} left`, tone: "warn", daysLeft };
+    return {
+      key: "expiring",
+      label: "Renews soon",
+      detail: `${plural(daysLeft, "day")} left`,
+      tone: "warn",
+      daysLeft,
+    };
   }
-  return { key: "healthy", label: "Active", detail: `${plural(daysLeft, "day")} left`, tone: "ok", daysLeft };
+  return {
+    key: "healthy",
+    label: "Active",
+    detail: `${plural(daysLeft, "day")} left`,
+    tone: "ok",
+    daysLeft,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -156,10 +207,13 @@ export function usageSignal(
   overview: OverviewRow | undefined,
   now: Date = new Date(),
 ): { key: UsageKey; label: string; tone: Tone } {
-  if ((overview?.movement_count_30d ?? 0) > 0) return { key: "active", label: "Active", tone: "ok" };
-  if (daysSince(org.created_at, now) < DORMANT_AFTER_DAYS) return { key: "new", label: "New", tone: "muted" };
+  if ((overview?.movement_count_30d ?? 0) > 0)
+    return { key: "active", label: "Active", tone: "ok" };
+  if (daysSince(org.created_at, now) < DORMANT_AFTER_DAYS)
+    return { key: "new", label: "New", tone: "muted" };
   const lastSeen = overview?.last_activity ? daysSince(overview.last_activity, now) : null;
-  if (lastSeen !== null && lastSeen < DORMANT_AFTER_DAYS) return { key: "quiet", label: "Quiet", tone: "muted" };
+  if (lastSeen !== null && lastSeen < DORMANT_AFTER_DAYS)
+    return { key: "quiet", label: "Quiet", tone: "muted" };
   return { key: "dormant", label: "Dormant", tone: "warn" };
 }
 
@@ -176,7 +230,12 @@ export type AttentionItem = {
   fee: number;
 };
 
-const attentionOrder: Record<AttentionKind, number> = { overdue: 0, expiring: 1, no_date: 2, dormant: 3 };
+const attentionOrder: Record<AttentionKind, number> = {
+  overdue: 0,
+  expiring: 1,
+  no_date: 2,
+  dormant: 3,
+};
 
 export function attentionItems(
   orgs: OrgRow[],
@@ -192,16 +251,22 @@ export function attentionItems(
 
     if (health.key === "overdue") items.push({ org, kind: "overdue", reason: health.detail, fee });
     else if (health.key === "expiring") {
-      const reason = health.daysLeft === 0 ? "Renewal due today" : `Renews in ${plural(health.daysLeft ?? 0, "day")}`;
+      const reason =
+        health.daysLeft === 0
+          ? "Renewal due today"
+          : `Renews in ${plural(health.daysLeft ?? 0, "day")}`;
       items.push({ org, kind: "expiring", reason, fee });
-    }
-    else if (health.key === "no_date") items.push({ org, kind: "no_date", reason: "No renewal date set", fee });
+    } else if (health.key === "no_date")
+      items.push({ org, kind: "no_date", reason: "No renewal date set", fee });
 
     if (usageSignal(org, overviewByOrg.get(org.id), now).key === "dormant") {
       items.push({ org, kind: "dormant", reason: "No stock activity for 30 days", fee });
     }
   }
-  return items.sort((a, b) => attentionOrder[a.kind] - attentionOrder[b.kind] || a.org.name.localeCompare(b.org.name));
+  return items.sort(
+    (a, b) =>
+      attentionOrder[a.kind] - attentionOrder[b.kind] || a.org.name.localeCompare(b.org.name),
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -223,12 +288,17 @@ export function parseAmount(text: string): number | null {
 /** Naira with no decimals for whole amounts, two decimals only when needed. */
 export function formatNaira(value: number): string {
   const digits = Number.isInteger(value) ? 0 : 2;
-  return new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN", minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
+  return new Intl.NumberFormat("en-NG", {
+    style: "currency",
+    currency: "NGN",
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  }).format(value);
 }
 
 /** Adds calendar months to a YYYY-MM-DD date the way Postgres does: 31 Jan + 1 month = 28 Feb (or 29 in a leap year). */
 export function addMonthsIso(iso: string, months: number): string {
-  const [year, month, day] = iso.slice(0, 10).split("-").map(Number);
+  const [year, month, day] = parseYmd(iso);
   const total = month - 1 + months;
   const newYear = year + Math.floor(total / 12);
   const newMonth = ((total % 12) + 12) % 12;
@@ -238,7 +308,11 @@ export function addMonthsIso(iso: string, months: number): string {
 }
 
 /** What the renewal date becomes after a payment — the same rule record_client_payment uses in the database. */
-export function renewalAfterPayment(currentEnd: string | null, paidOn: string, months: number): string {
+export function renewalAfterPayment(
+  currentEnd: string | null,
+  paidOn: string,
+  months: number,
+): string {
   const base = currentEnd && currentEnd > paidOn ? currentEnd : paidOn;
   return addMonthsIso(base, months);
 }
@@ -273,7 +347,17 @@ export function fleetSummary(
   overviewByOrg: Map<string, OverviewRow>,
   now: Date = new Date(),
 ): FleetSummary {
-  const out: FleetSummary = { total: orgs.length, active: 0, suspended: 0, overdue: 0, expiring: 0, noDate: 0, dormant: 0, people: 0, movements30d: 0 };
+  const out: FleetSummary = {
+    total: orgs.length,
+    active: 0,
+    suspended: 0,
+    overdue: 0,
+    expiring: 0,
+    noDate: 0,
+    dormant: 0,
+    people: 0,
+    movements30d: 0,
+  };
   for (const org of orgs) {
     const stats = overviewByOrg.get(org.id);
     out.people += stats?.user_count ?? 0;
@@ -293,9 +377,17 @@ export function fleetSummary(
 }
 
 export function paymentsByOrg(payments: PaymentRow[]) {
-  const map = new Map<string, { total: number; count: number; lastPaidOn: string | null; rows: PaymentRow[] }>();
+  const map = new Map<
+    string,
+    { total: number; count: number; lastPaidOn: string | null; rows: PaymentRow[] }
+  >();
   for (const payment of payments) {
-    const entry = map.get(payment.organization_id) ?? { total: 0, count: 0, lastPaidOn: null, rows: [] };
+    const entry = map.get(payment.organization_id) ?? {
+      total: 0,
+      count: 0,
+      lastPaidOn: null,
+      rows: [],
+    };
     entry.total = round2(entry.total + payment.amount);
     entry.count += 1;
     entry.rows.push(payment);
@@ -303,7 +395,11 @@ export function paymentsByOrg(payments: PaymentRow[]) {
     map.set(payment.organization_id, entry);
   }
   for (const entry of map.values()) {
-    entry.rows.sort((a, b) => (a.paid_on === b.paid_on ? b.created_at.localeCompare(a.created_at) : b.paid_on.localeCompare(a.paid_on)));
+    entry.rows.sort((a, b) =>
+      a.paid_on === b.paid_on
+        ? b.created_at.localeCompare(a.created_at)
+        : b.paid_on.localeCompare(a.paid_on),
+    );
   }
   return map;
 }
@@ -313,7 +409,9 @@ export function paymentsByOrg(payments: PaymentRow[]) {
 // ---------------------------------------------------------------------------
 
 function asRecord(value: unknown): Record<string, unknown> {
-  return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
 }
 
 export function describeEvent(
@@ -322,8 +420,8 @@ export function describeEvent(
 ): { title: string; detail: string | null; tone: Tone } {
   const d = asRecord(event.details);
   const name = event.organization_name ?? "A client";
-  const months = typeof d.months === "number" ? d.months : null;
-  const newEnd = typeof d.new_end === "string" ? d.new_end : null;
+  const months = typeof d["months"] === "number" ? d["months"] : null;
+  const newEnd = typeof d["new_end"] === "string" ? d["new_end"] : null;
 
   switch (event.kind) {
     case "client.created":
@@ -333,18 +431,33 @@ export function describeEvent(
     case "client.reactivated":
       return { title: `${name} reactivated`, detail: "Access restored", tone: "ok" };
     case "subscription.changed": {
-      const from = typeof d.from === "string" ? formatDay(d.from) : "no date";
-      const to = typeof d.to === "string" ? formatDay(d.to) : "no date";
+      const from = typeof d["from"] === "string" ? formatDay(d["from"]) : "no date";
+      const to = typeof d["to"] === "string" ? formatDay(d["to"]) : "no date";
       return { title: `${name} renewal date changed`, detail: `${from} to ${to}`, tone: "muted" };
     }
     case "payment.recorded": {
-      const amount = typeof d.amount === "number" ? money(d.amount) : "A payment";
-      const parts = [months ? plural(months, "month") : null, d.extended === false ? "date not changed" : newEnd ? `renews ${formatDay(newEnd)}` : null];
-      return { title: `${amount} received from ${name}`, detail: parts.filter(Boolean).join(", ") || null, tone: "ok" };
+      const amount = typeof d["amount"] === "number" ? money(d["amount"]) : "A payment";
+      const parts = [
+        months ? plural(months, "month") : null,
+        d["extended"] === false
+          ? "date not changed"
+          : newEnd
+            ? `renews ${formatDay(newEnd)}`
+            : null,
+      ];
+      return {
+        title: `${amount} received from ${name}`,
+        detail: parts.filter(Boolean).join(", ") || null,
+        tone: "ok",
+      };
     }
     case "payment.voided": {
-      const amount = typeof d.amount === "number" ? money(d.amount) : "A payment";
-      return { title: `${amount} payment voided for ${name}`, detail: newEnd ? `renewal date now ${formatDay(newEnd)}` : null, tone: "warn" };
+      const amount = typeof d["amount"] === "number" ? money(d["amount"]) : "A payment";
+      return {
+        title: `${amount} payment voided for ${name}`,
+        detail: newEnd ? `renewal date now ${formatDay(newEnd)}` : null,
+        tone: "warn",
+      };
     }
     default:
       return { title: `${name}: ${event.kind}`, detail: null, tone: "muted" };

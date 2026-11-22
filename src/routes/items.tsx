@@ -4,8 +4,27 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { RequireRole } from "@/components/RequireRole";
-import { DataTable, EmptyRow, Field, Panel, SelectInput, SubmitButton, Tag, TextInput } from "@/components/inventory-ui";
-import { errorMessage, expiryStatus, fetchActiveBatches, fetchCategories, fetchItems, formatMoney, isLowStock, type Batch, type Item } from "@/lib/inventory";
+import {
+  DataTable,
+  EmptyRow,
+  Field,
+  Panel,
+  SelectInput,
+  SubmitButton,
+  Tag,
+  TextInput,
+} from "@/components/inventory-ui";
+import {
+  errorMessage,
+  expiryStatus,
+  fetchActiveBatches,
+  fetchCategories,
+  fetchItems,
+  formatMoney,
+  isLowStock,
+  type Batch,
+  type Item,
+} from "@/lib/inventory";
 import { useDepartments, useRole } from "@/hooks/use-session";
 import { APP_NAME } from "@/lib/brand";
 
@@ -13,7 +32,10 @@ export const Route = createFileRoute("/items")({
   head: () => ({
     meta: [
       { title: `Item Management • ${APP_NAME}` },
-      { name: "description", content: "Create and maintain items, categories, reorder thresholds and expiry dates." },
+      {
+        name: "description",
+        content: "Create and maintain items, categories, reorder thresholds and expiry dates.",
+      },
       { property: "og:title", content: `Item Management • ${APP_NAME}` },
       { property: "og:description", content: "Maintain items, categories and reorder thresholds." },
       { property: "og:type", content: "website" },
@@ -51,7 +73,7 @@ function ItemsPage() {
   const [browseDept, setBrowseDept] = useState<string>(""); // "" = All departments
   const [formDept, setFormDept] = useState<string>("");
 
-  const effectiveFormDept = isHeadStaffOrAbove ? formDept : ownDepartmentId ?? "";
+  const effectiveFormDept = isHeadStaffOrAbove ? formDept : (ownDepartmentId ?? "");
 
   const departmentName = new Map((departments.data ?? []).map((d) => [d.id, d.name]));
   const categoryName = new Map((categories.data ?? []).map((c) => [c.id, c.name]));
@@ -107,7 +129,10 @@ function ItemsPage() {
 
   const deleteItem = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase.from("items").update({ deleted_at: new Date().toISOString() }).eq("id", id);
+      const { error } = await supabase
+        .from("items")
+        .update({ deleted_at: new Date().toISOString() })
+        .eq("id", id);
       if (error) throw error;
     },
     onSuccess: () => {
@@ -147,10 +172,22 @@ function ItemsPage() {
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (!form.name.trim()) return toast.error("Item name is required.");
-    if (Number(form.reorder_threshold) < 0) return toast.error("Reorder threshold cannot be negative.");
-    if (Number(form.unit_price) < 0) return toast.error("Unit price cannot be negative.");
-    if (!effectiveFormDept) return toast.error("Choose a department first.");
+    if (!form.name.trim()) {
+      toast.error("Item name is required.");
+      return;
+    }
+    if (Number(form.reorder_threshold) < 0) {
+      toast.error("Reorder threshold cannot be negative.");
+      return;
+    }
+    if (Number(form.unit_price) < 0) {
+      toast.error("Unit price cannot be negative.");
+      return;
+    }
+    if (!effectiveFormDept) {
+      toast.error("Choose a department first.");
+      return;
+    }
     saveItem.mutate();
   }
 
@@ -160,12 +197,18 @@ function ItemsPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Item Management</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            {isAdmin ? "Add, edit and remove items and categories." : "Read-only: ask an admin to change items."}
+            {isAdmin
+              ? "Add, edit and remove items and categories."
+              : "Read-only: ask an admin to change items."}
           </p>
         </div>
         {isHeadStaffOrAbove ? (
           <Field label="Viewing">
-            <SelectInput value={browseDept} onChange={(e) => setBrowseDept(e.target.value)} className="h-9 w-auto">
+            <SelectInput
+              value={browseDept}
+              onChange={(e) => setBrowseDept(e.target.value)}
+              className="h-9 w-auto"
+            >
               <option value="">All departments</option>
               {(departments.data ?? []).map((d) => (
                 <option key={d.id} value={d.id}>
@@ -252,8 +295,8 @@ function ItemsPage() {
                 </Field>
               </div>
               <p className="-mt-2 text-xs text-muted-foreground">
-                Expiry date isn't set here anymore — it's tracked per delivery on the Stock In page, and this item
-                will automatically show whichever batch expires soonest.
+                Expiry date isn't set here anymore — it's tracked per delivery on the Stock In page,
+                and this item will automatically show whichever batch expires soonest.
               </p>
               <SubmitButton disabled={!isAdmin || saveItem.isPending}>
                 {form.id ? "Save Changes" : "Create Item"}
@@ -272,7 +315,9 @@ function ItemsPage() {
 
           <Panel title="Categories">
             {isHeadStaffOrAbove && !effectiveFormDept ? (
-              <p className="text-sm text-muted-foreground">Choose a department above to manage its categories.</p>
+              <p className="text-sm text-muted-foreground">
+                Choose a department above to manage its categories.
+              </p>
             ) : (
               <>
                 <div className="flex flex-wrap gap-2">
@@ -280,7 +325,10 @@ function ItemsPage() {
                     <span className="text-sm text-muted-foreground">No categories yet.</span>
                   ) : (
                     categoriesForForm.map((category) => (
-                      <span key={category.id} className="rounded-full bg-secondary px-3 py-1 text-xs font-semibold">
+                      <span
+                        key={category.id}
+                        className="rounded-full bg-secondary px-3 py-1 text-xs font-semibold"
+                      >
                         {category.name}
                       </span>
                     ))
@@ -295,7 +343,9 @@ function ItemsPage() {
                   />
                   <button
                     type="button"
-                    onClick={() => (newCategory.trim() ? addCategory.mutate() : toast.error("Enter a name."))}
+                    onClick={() =>
+                      newCategory.trim() ? addCategory.mutate() : toast.error("Enter a name.")
+                    }
                     disabled={!isAdmin || addCategory.isPending}
                     className="shrink-0 rounded-lg bg-primary px-4 text-xs font-bold uppercase text-primary-foreground disabled:opacity-50"
                   >
@@ -308,7 +358,13 @@ function ItemsPage() {
         </div>
 
         <Panel title="All items" padded={false}>
-          <DataTable head={isHeadStaffOrAbove ? ["Item", "Department", "Category", "Balance", "Value", ""] : ["Item", "Category", "Balance", "Value", ""]}>
+          <DataTable
+            head={
+              isHeadStaffOrAbove
+                ? ["Item", "Department", "Category", "Balance", "Value", ""]
+                : ["Item", "Category", "Balance", "Value", ""]
+            }
+          >
             {visibleItems.length === 0 ? (
               <EmptyRow colSpan={isHeadStaffOrAbove ? 6 : 5}>No items yet.</EmptyRow>
             ) : (
@@ -332,7 +388,8 @@ function ItemsPage() {
                         <ul className="mt-1.5 space-y-0.5 border-l border-border pl-2">
                           {itemBatches.map((batch) => (
                             <li key={batch.id} className="text-xs text-muted-foreground">
-                              <span className="font-mono">{batch.remaining_quantity}</span> {item.unit} —{" "}
+                              <span className="font-mono">{batch.remaining_quantity}</span>{" "}
+                              {item.unit} —{" "}
                               {batch.expiry_date ? `exp ${batch.expiry_date}` : "no expiry"}
                             </li>
                           ))}
@@ -340,10 +397,12 @@ function ItemsPage() {
                       ) : null}
                     </td>
                     {isHeadStaffOrAbove ? (
-                      <td className="px-6 py-3 text-muted-foreground">{departmentName.get(item.department_id) ?? "—"}</td>
+                      <td className="px-6 py-3 text-muted-foreground">
+                        {departmentName.get(item.department_id) ?? "—"}
+                      </td>
                     ) : null}
                     <td className="px-6 py-3 text-muted-foreground">
-                      {item.category_id ? categoryName.get(item.category_id) ?? "—" : "—"}
+                      {item.category_id ? (categoryName.get(item.category_id) ?? "—") : "—"}
                     </td>
                     <td className="px-6 py-3 font-mono">
                       {item.current_balance} {item.unit}
@@ -353,12 +412,20 @@ function ItemsPage() {
                     </td>
                     <td className="px-6 py-3 text-right">
                       <div className="flex justify-end gap-3 text-xs font-semibold uppercase">
-                        <button onClick={() => edit(item)} className="text-accent" disabled={!isAdmin}>
+                        <button
+                          onClick={() => edit(item)}
+                          className="text-accent"
+                          disabled={!isAdmin}
+                        >
                           Edit
                         </button>
                         <button
                           onClick={() => {
-                            if (confirm(`Remove ${item.name} from the active list? Its stock history is kept, and a Super Admin can restore it if needed.`)) {
+                            if (
+                              confirm(
+                                `Remove ${item.name} from the active list? Its stock history is kept, and a Super Admin can restore it if needed.`,
+                              )
+                            ) {
                               deleteItem.mutate(item.id);
                             }
                           }}

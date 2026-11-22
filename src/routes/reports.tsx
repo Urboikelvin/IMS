@@ -26,9 +26,16 @@ export const Route = createFileRoute("/reports")({
   head: () => ({
     meta: [
       { title: `Reports • ${APP_NAME}` },
-      { name: "description", content: "Filter stock movement by date, review usage summaries and export a full Excel report." },
+      {
+        name: "description",
+        content:
+          "Filter stock movement by date, review usage summaries and export a full Excel report.",
+      },
       { property: "og:title", content: `Reports • ${APP_NAME}` },
-      { property: "og:description", content: "Usage summaries and Excel exports for your inventory." },
+      {
+        property: "og:description",
+        content: "Usage summaries and Excel exports for your inventory.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -79,16 +86,23 @@ function ReportsPage() {
   const departmentName = new Map((departments.data ?? []).map((d) => [d.id, d.name]));
   const profileName = new Map((profiles.data ?? []).map((p) => [p.id, p.name || p.email]));
 
-  const inRange = (date: string) => date >= from && date <= to;
-  const insInRange = useMemo(() => (stockIn.data ?? []).filter((m) => inRange(m.date)), [stockIn.data, from, to]);
-  const outsInRange = useMemo(() => (stockOut.data ?? []).filter((m) => inRange(m.date)), [stockOut.data, from, to]);
+  const insInRange = useMemo(
+    () => (stockIn.data ?? []).filter((m) => m.date >= from && m.date <= to),
+    [stockIn.data, from, to],
+  );
+  const outsInRange = useMemo(
+    () => (stockOut.data ?? []).filter((m) => m.date >= from && m.date <= to),
+    [stockOut.data, from, to],
+  );
 
   // Net movement AFTER the report's end date, per item. The item's balance today
   // minus this is what was actually on the shelf at the end of the period.
   const netAfterRange = useMemo(() => {
     const map = new Map<string, number>();
-    for (const m of stockIn.data ?? []) if (m.date > to) map.set(m.item_id, (map.get(m.item_id) ?? 0) + m.quantity);
-    for (const m of stockOut.data ?? []) if (m.date > to) map.set(m.item_id, (map.get(m.item_id) ?? 0) - m.quantity);
+    for (const m of stockIn.data ?? [])
+      if (m.date > to) map.set(m.item_id, (map.get(m.item_id) ?? 0) + m.quantity);
+    for (const m of stockOut.data ?? [])
+      if (m.date > to) map.set(m.item_id, (map.get(m.item_id) ?? 0) - m.quantity);
     return map;
   }, [stockIn.data, stockOut.data, to]);
 
@@ -96,8 +110,12 @@ function ReportsPage() {
     const list = items.data ?? [];
     const rows = list
       .map((item) => {
-        const received = insInRange.filter((m) => m.item_id === item.id).reduce((s, m) => s + m.quantity, 0);
-        const issued = outsInRange.filter((m) => m.item_id === item.id).reduce((s, m) => s + m.quantity, 0);
+        const received = insInRange
+          .filter((m) => m.item_id === item.id)
+          .reduce((s, m) => s + m.quantity, 0);
+        const issued = outsInRange
+          .filter((m) => m.item_id === item.id)
+          .reduce((s, m) => s + m.quantity, 0);
         const closing = item.current_balance - (netAfterRange.get(item.id) ?? 0);
         return { item, received, issued, closing, value: issued * item.unit_price };
       })
@@ -134,7 +152,7 @@ function ReportsPage() {
       for (const row of summary.rows) {
         const added = summarySheet.addRow({
           item: row.item.name,
-          category: row.item.category_id ? categoryName.get(row.item.category_id) ?? "" : "",
+          category: row.item.category_id ? (categoryName.get(row.item.category_id) ?? "") : "",
           department: departmentName.get(row.item.department_id) ?? "",
           unit: row.item.unit,
           received: row.received,
@@ -161,25 +179,40 @@ function ReportsPage() {
       totalsRow.getCell("value").numFmt = "#,##0.00";
 
       // --- Sheet 2: Daily Breakdown ---
-      const dailySheet = wb.addWorksheet("Daily Breakdown", { views: [{ state: "frozen", ySplit: 1 }] });
+      const dailySheet = wb.addWorksheet("Daily Breakdown", {
+        views: [{ state: "frozen", ySplit: 1 }],
+      });
       dailySheet.columns = [
         { header: "Date", key: "date", width: 14 },
         { header: "Item", key: "item", width: 26 },
         { header: "Received", key: "received", width: 12 },
         { header: "Issued", key: "issued", width: 12 },
       ];
-      const dailyMap = new Map<string, { date: string; item: string; received: number; issued: number }>();
+      const dailyMap = new Map<
+        string,
+        { date: string; item: string; received: number; issued: number }
+      >();
       for (const m of insInRange) {
         const item = itemById.get(m.item_id);
         const key = `${m.date}__${m.item_id}`;
-        const row = dailyMap.get(key) ?? { date: m.date, item: item?.name ?? "—", received: 0, issued: 0 };
+        const row = dailyMap.get(key) ?? {
+          date: m.date,
+          item: item?.name ?? "—",
+          received: 0,
+          issued: 0,
+        };
         row.received += m.quantity;
         dailyMap.set(key, row);
       }
       for (const m of outsInRange) {
         const item = itemById.get(m.item_id);
         const key = `${m.date}__${m.item_id}`;
-        const row = dailyMap.get(key) ?? { date: m.date, item: item?.name ?? "—", received: 0, issued: 0 };
+        const row = dailyMap.get(key) ?? {
+          date: m.date,
+          item: item?.name ?? "—",
+          received: 0,
+          issued: 0,
+        };
         row.issued += m.quantity;
         dailyMap.set(key, row);
       }
@@ -208,17 +241,24 @@ function ReportsPage() {
           date: m.date,
           type,
           item: item?.name ?? "—",
-          category: item?.category_id ? categoryName.get(item.category_id) ?? "" : "",
-          department: item ? departmentName.get(item.department_id) ?? "" : "",
+          category: item?.category_id ? (categoryName.get(item.category_id) ?? "") : "",
+          department: item ? (departmentName.get(item.department_id) ?? "") : "",
           quantity: type === "IN" ? m.quantity : -m.quantity,
           counterparty:
-            type === "IN" ? m.supplier ?? "" : m.recipient_department_id ? departmentName.get(m.recipient_department_id) ?? "" : "",
-          person: type === "OUT" ? m.recipient ?? "" : "",
+            type === "IN"
+              ? (m.supplier ?? "")
+              : m.recipient_department_id
+                ? (departmentName.get(m.recipient_department_id) ?? "")
+                : "",
+          person: type === "OUT" ? (m.recipient ?? "") : "",
           notes: m.notes ?? "",
-          loggedBy: m.logged_by ? profileName.get(m.logged_by) ?? "" : "",
+          loggedBy: m.logged_by ? (profileName.get(m.logged_by) ?? "") : "",
         };
       };
-      [...insInRange.map((m) => describeMovement(m, "IN")), ...outsInRange.map((m) => describeMovement(m, "OUT"))]
+      [
+        ...insInRange.map((m) => describeMovement(m, "IN")),
+        ...outsInRange.map((m) => describeMovement(m, "OUT")),
+      ]
         .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
         .forEach((row) => {
           const added = logSheet.addRow(row);
@@ -231,7 +271,9 @@ function ReportsPage() {
       styleHeaderRow(logSheet.getRow(1));
 
       // --- Sheet 4: Department Comparison ---
-      const deptSheet = wb.addWorksheet("Department Comparison", { views: [{ state: "frozen", ySplit: 1 }] });
+      const deptSheet = wb.addWorksheet("Department Comparison", {
+        views: [{ state: "frozen", ySplit: 1 }],
+      });
       deptSheet.columns = [
         { header: "Department", key: "department", width: 20 },
         { header: "Items Tracked", key: "itemCount", width: 14 },
@@ -243,10 +285,16 @@ function ReportsPage() {
       for (const dept of departments.data ?? []) {
         const deptItems = (items.data ?? []).filter((i) => i.department_id === dept.id);
         const deptItemIds = new Set(deptItems.map((i) => i.id));
-        const received = insInRange.filter((m) => deptItemIds.has(m.item_id)).reduce((s, m) => s + m.quantity, 0);
-        const issued = outsInRange.filter((m) => deptItemIds.has(m.item_id)).reduce((s, m) => s + m.quantity, 0);
+        const received = insInRange
+          .filter((m) => deptItemIds.has(m.item_id))
+          .reduce((s, m) => s + m.quantity, 0);
+        const issued = outsInRange
+          .filter((m) => deptItemIds.has(m.item_id))
+          .reduce((s, m) => s + m.quantity, 0);
         const value = deptItems.reduce((s, item) => {
-          const itemIssued = outsInRange.filter((m) => m.item_id === item.id).reduce((sum, m) => sum + m.quantity, 0);
+          const itemIssued = outsInRange
+            .filter((m) => m.item_id === item.id)
+            .reduce((sum, m) => sum + m.quantity, 0);
           return s + itemIssued * item.unit_price;
         }, 0);
         const lowCount = deptItems.filter(isLowStock).length;
@@ -267,7 +315,9 @@ function ReportsPage() {
       styleHeaderRow(deptSheet.getRow(1));
 
       // --- Sheet 5: Batch Snapshot (as of export time, not date-range scoped) ---
-      const batchSheet = wb.addWorksheet("Batch Snapshot", { views: [{ state: "frozen", ySplit: 1 }] });
+      const batchSheet = wb.addWorksheet("Batch Snapshot", {
+        views: [{ state: "frozen", ySplit: 1 }],
+      });
       batchSheet.columns = [
         { header: "Item", key: "item", width: 26 },
         { header: "Department", key: "department", width: 16 },
@@ -277,12 +327,14 @@ function ReportsPage() {
       ];
       [...(batches.data ?? [])]
         .filter((batch) => itemById.has(batch.item_id))
-        .sort((a, b) => (a.expiry_date ?? "9999-99-99").localeCompare(b.expiry_date ?? "9999-99-99"))
+        .sort((a, b) =>
+          (a.expiry_date ?? "9999-99-99").localeCompare(b.expiry_date ?? "9999-99-99"),
+        )
         .forEach((batch) => {
           const item = itemById.get(batch.item_id);
           const added = batchSheet.addRow({
             item: item?.name ?? "—",
-            department: item ? departmentName.get(item.department_id) ?? "" : "",
+            department: item ? (departmentName.get(item.department_id) ?? "") : "",
             date: batch.date,
             expiry: batch.expiry_date ?? "No expiry",
             remaining: batch.remaining_quantity,
@@ -294,7 +346,9 @@ function ReportsPage() {
       styleHeaderRow(batchSheet.getRow(1));
 
       const buffer = await wb.xlsx.writeBuffer();
-      const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+      const blob = new Blob([buffer], {
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      });
       downloadBlob(`kaya-report-${from}_to_${to}.xlsx`, blob);
     } catch (error) {
       toast.error(errorMessage(error, "Could not build the report."));
@@ -329,16 +383,20 @@ function ReportsPage() {
           </div>
         </div>
         <p className="mt-3 text-xs text-muted-foreground">
-          Downloads a workbook with five tabs: Summary (low-stock items highlighted), a Daily Breakdown, a Full Log
-          of every movement, a Department Comparison, and a Batch Snapshot showing what's currently in stock and
-          when it expires.
+          Downloads a workbook with five tabs: Summary (low-stock items highlighted), a Daily
+          Breakdown, a Full Log of every movement, a Department Comparison, and a Batch Snapshot
+          showing what's currently in stock and when it expires.
         </p>
       </Panel>
 
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard label="Received" value={summary.totalIn} hint="units in" />
         <StatCard label="Issued" value={summary.totalOut} hint="units out" />
-        <StatCard label="Usage value" value={formatMoney(summary.usageValue)} hint="at current prices" />
+        <StatCard
+          label="Usage value"
+          value={formatMoney(summary.usageValue)}
+          hint="at current prices"
+        />
       </div>
 
       <Panel title="Usage by item" padded={false}>
@@ -354,7 +412,9 @@ function ReportsPage() {
                 <td className="px-6 py-3 font-mono">
                   {row.closing} {row.item.unit}
                 </td>
-                <td className="px-6 py-3 text-right font-mono text-muted-foreground">{formatMoney(row.value)}</td>
+                <td className="px-6 py-3 text-right font-mono text-muted-foreground">
+                  {formatMoney(row.value)}
+                </td>
               </tr>
             ))
           )}

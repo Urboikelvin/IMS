@@ -24,9 +24,9 @@ export function PendingAccess() {
         </div>
         <h1 className="text-lg font-bold tracking-tight">Waiting for access</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Your account ({profile?.email ?? "…"}) is created, but hasn't been assigned to a department yet. Ask a
-          Head Staff or Super Admin to grant you access from the Users page — you'll see the dashboard as soon as
-          that's done.
+          Your account ({profile?.email ?? "…"}) is created, but hasn't been assigned to a
+          department yet. Ask a Head Staff or Super Admin to grant you access from the Users page —
+          you'll see the dashboard as soon as that's done.
         </p>
         <button
           onClick={signOut}
