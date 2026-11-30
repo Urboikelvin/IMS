@@ -13,6 +13,9 @@ export function useCurrentUser() {
 
 export type AppRole = "super_admin" | "head_staff" | "admin" | "staff";
 
+/** A member of the KAYA team: the owner can change things, staff can only look. */
+export type PlatformRole = "owner" | "staff";
+
 export type Organization = { id: string; name: string; status: "active" | "suspended" };
 
 /**
@@ -57,11 +60,12 @@ export function useRole() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("platform_admins")
-        .select("user_id")
+        .select("role")
         .eq("user_id", user!.id)
         .maybeSingle();
       if (error) throw error;
-      return data !== null;
+      // null = not on the KAYA team at all.
+      return data ? (data.role as PlatformRole) : null;
     },
   });
 
@@ -93,7 +97,11 @@ export function useRole() {
 
   const role = roleQuery.data?.role ?? null;
   const departmentId = roleQuery.data?.departmentId ?? null;
-  const isPlatformAdmin = platformQuery.data === true;
+  const platformRole = platformQuery.data ?? null;
+  // Anyone on the KAYA team (owner or staff) can open the platform area...
+  const isPlatformAdmin = platformRole !== null;
+  // ...but only the owner can change anything there.
+  const isPlatformOwner = platformRole === "owner";
 
   return {
     role,
@@ -101,6 +109,8 @@ export function useRole() {
     organizationId,
     organization: orgQuery.data ?? null,
     isPlatformAdmin,
+    isPlatformOwner,
+    platformRole,
     // The person's organization has been switched off by the platform owner.
     isSuspended: orgQuery.data?.status === "suspended",
     // A real account with no role yet — waiting for an admin to grant access.

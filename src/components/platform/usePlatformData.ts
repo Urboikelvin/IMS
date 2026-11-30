@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { useRole } from "@/hooks/use-session";
 import { createOrganizationFn } from "@/integrations/supabase/user-admin";
 import { errorMessage, fetchAllRows } from "@/lib/inventory";
 import {
@@ -51,6 +52,8 @@ function friendly(error: unknown, fallback: string) {
 }
 
 export function usePlatformData() {
+  // KAYA staff can look at everything; only the owner can change anything.
+  const { isPlatformOwner } = useRole();
   const queryClient = useQueryClient();
 
   const orgs = useQuery({
@@ -268,6 +271,7 @@ export function usePlatformData() {
   return {
     ...derived,
     billingReady,
+    canEdit: isPlatformOwner,
     loading: orgs.isLoading,
     loadError: orgs.isError ? friendly(orgs.error, "Could not load clients.") : null,
     events: events.data ?? [],

@@ -132,6 +132,32 @@ describe("describeEvent", () => {
     expect(out.detail).toBe("no date to 1 Dec 2026");
   });
 
+  it("describes KAYA team changes", () => {
+    const added = describeEvent(
+      {
+        organization_name: null,
+        kind: "team.added",
+        details: { email: "ada@kaya.com", role: "staff" },
+      },
+      money,
+    );
+    expect(added.title).toBe("ada@kaya.com joined the KAYA team");
+    expect(added.detail).toBe("As staff");
+    const removed = describeEvent(
+      {
+        organization_name: null,
+        kind: "team.removed",
+        details: { email: "ada@kaya.com", role: "staff" },
+      },
+      money,
+    );
+    expect(removed.title).toBe("ada@kaya.com left the KAYA team");
+    expect(removed.tone).toBe("warn");
+    expect(
+      describeEvent({ organization_name: null, kind: "team.added", details: null }, money).title,
+    ).toBe("Someone joined the KAYA team");
+  });
+
   it("copes with missing or malformed details and unknown kinds", () => {
     expect(
       describeEvent({ organization_name: null, kind: "client.created", details: null }, money)

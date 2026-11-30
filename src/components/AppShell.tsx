@@ -33,12 +33,18 @@ export function AppShell({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const [passwordOpen, setPasswordOpen] = useState(false);
   const { data: profile } = useProfile();
-  const { role, organization, isPlatformAdmin } = useRole();
+  const { role, organization, isPlatformAdmin, isPlatformOwner } = useRole();
   const tenantNav = role ? NAV.filter((entry) => entry.roles.includes(role)) : [];
   const nav = isPlatformAdmin ? [...tenantNav, PLATFORM_ENTRY] : tenantNav;
   // Each client sees its own name, never another client's or the vendor's.
   const brandName = organization?.name ?? APP_NAME;
-  const roleLabel = role ? role.replace("_", " ") : isPlatformAdmin ? "platform admin" : "";
+  const roleLabel = role
+    ? role.replace("_", " ")
+    : isPlatformAdmin
+      ? isPlatformOwner
+        ? "platform owner"
+        : "KAYA team"
+      : "";
 
   async function signOut() {
     await queryClient.cancelQueries();

@@ -22,6 +22,7 @@ insert into auth.users (id, email) values
   ('b2000000-0000-0000-0000-000000000001', 'b-super@example.com'),
   ('b2000000-0000-0000-0000-000000000004', 'b-staff@example.com'),
   ('c2000000-0000-0000-0000-000000000001', 'platform@example.com'),
+  ('c2000000-0000-0000-0000-000000000002', 'kaya-staff@example.com'),
   ('d2000000-0000-0000-0000-000000000001', 'nobody@example.com');
 
 insert into public.user_roles (user_id, role, department_id, organization_id) values
@@ -33,7 +34,9 @@ insert into public.user_roles (user_id, role, department_id, organization_id) va
   ('b2000000-0000-0000-0000-000000000001', 'super_admin', null, 'b0000000-0000-0000-0000-00000000000b'),
   ('b2000000-0000-0000-0000-000000000004', 'staff', 'b1000000-0000-0000-0000-0000000000d1', 'b0000000-0000-0000-0000-00000000000b');
 
-insert into public.platform_admins (user_id) values ('c2000000-0000-0000-0000-000000000001');
+insert into public.platform_admins (user_id, role) values
+  ('c2000000-0000-0000-0000-000000000001', 'owner'),
+  ('c2000000-0000-0000-0000-000000000002', 'staff');
 
 insert into public.items (id, name, department_id) values
   ('a3000000-0000-0000-0000-000000000001', 'A paracetamol', 'a1000000-0000-0000-0000-0000000000d1'),

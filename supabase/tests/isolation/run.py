@@ -24,7 +24,7 @@ A_SUPER='a2000000-0000-0000-0000-000000000001'; A_HEAD='a2000000-0000-0000-0000-
 A_ADMIN='a2000000-0000-0000-0000-000000000003'; A_STAFF='a2000000-0000-0000-0000-000000000004'
 A_STAFF_LAB='a2000000-0000-0000-0000-000000000005'
 B_SUPER='b2000000-0000-0000-0000-000000000001'; B_STAFF='b2000000-0000-0000-0000-000000000004'
-PLAT='c2000000-0000-0000-0000-000000000001'; NOBODY='d2000000-0000-0000-0000-000000000001'
+PLAT='c2000000-0000-0000-0000-000000000001'; PLAT_STAFF='c2000000-0000-0000-0000-000000000002'; NOBODY='d2000000-0000-0000-0000-000000000001'
 ORG_A='a0000000-0000-0000-0000-00000000000a'; ORG_B='b0000000-0000-0000-0000-00000000000b'
 DEPT_A1='a1000000-0000-0000-0000-0000000000d1'; DEPT_B='b1000000-0000-0000-0000-0000000000d1'
 ITEM_A1='a3000000-0000-0000-0000-000000000001'; ITEM_A2='a3000000-0000-0000-0000-000000000002'
@@ -142,6 +142,48 @@ check("Payment writes a ledger row and an activity event", out == "1|1", f"{out!
 expect_blocked("Platform admin cannot write payments directly", PLAT, f"insert into public.client_payments (organization_id, amount) values ('{ORG_A}', 1)")
 expect_blocked("Platform admin cannot forge activity events", PLAT, f"insert into public.platform_events (kind) values ('client.created')")
 
+print("== G2. KAYA staff (platform team, not owner): can look, cannot change ==")
+expect_count("Staff sees every client organisation", PLAT_STAFF, "select 1 from public.organizations", 3)
+expect_count("Staff sees every client's billing", PLAT_STAFF, "select 1 from public.organization_billing", 3)
+out, err = rows(PLAT_STAFF, "select count(*) > 0 from public.platform_events;")
+check("Staff can read the activity feed", out == "t" and not err, f"{out!r} {err!r}")
+out, err = rows(PLAT_STAFF, f"select user_count||'/'||item_count from public.platform_org_overview() where org_id='{ORG_A}';")
+check("Staff gets the per-client overview (counts only)", out == "5/2", f"{out!r} {err!r}")
+expect_count("Staff cannot read any client's items", PLAT_STAFF, "select 1 from public.items", 0)
+expect_count("Staff cannot read any client's stock", PLAT_STAFF, "select 1 from public.stock_in", 0)
+expect_count("Staff cannot read any client's audit log", PLAT_STAFF, "select 1 from public.audit_log", 0)
+expect_count("Staff cannot read any client's user list", PLAT_STAFF, f"select 1 from public.user_roles where organization_id is not null", 0)
+expect_blocked("Staff cannot record a payment", PLAT_STAFF, f"select public.record_client_payment('{ORG_A}', 1000, current_date, 1)")
+expect_blocked("Staff cannot void a payment", PLAT_STAFF, "select public.void_client_payment(gen_random_uuid())")
+expect_blocked("Staff cannot suspend a client", PLAT_STAFF, f"update public.organizations set status='suspended' where id='{ORG_A}'")
+expect_blocked("Staff cannot edit a client's details", PLAT_STAFF, f"update public.organizations set name='Renamed' where id='{ORG_A}'")
+expect_blocked("Staff cannot create a client", PLAT_STAFF, "insert into public.organizations (name) values ('Sneaky Client')")
+expect_blocked("Staff cannot change a client's fee", PLAT_STAFF, f"update public.organization_billing set monthly_fee=1 where organization_id='{ORG_A}'")
+expect_blocked("Staff cannot add billing rows", PLAT_STAFF, "insert into public.organization_billing (organization_id, monthly_fee) values (gen_random_uuid(), 1)")
+expect_blocked("Staff cannot add themselves as owner", PLAT_STAFF, f"update public.platform_admins set role='owner' where user_id='{PLAT_STAFF}'")
+expect_blocked("Staff cannot add a platform admin", PLAT_STAFF, f"insert into public.platform_admins (user_id, role) values ('{NOBODY}', 'staff')")
+expect_count("Staff sees only their own team row", PLAT_STAFF, "select 1 from public.platform_admins", 1)
+expect_count("Owner sees the whole team", PLAT, "select 1 from public.platform_admins", 2)
+expect_count("A client user sees no team rows", A_SUPER, "select 1 from public.platform_admins", 0)
+expect_allowed("(control) Owner CAN edit a client's details", PLAT, f"update public.organizations set contact_name='Ada' where id='{ORG_A}'")
+expect_allowed("(control) Owner CAN change a client's fee", PLAT, f"update public.organization_billing set monthly_fee=60000 where organization_id='{ORG_A}'")
+expect_blocked("Owner cannot write the team through the API (server only)", PLAT, f"insert into public.platform_admins (user_id, role) values ('{NOBODY}', 'staff')")
+
+print("== G3. The platform always keeps an owner; team changes are logged ==")
+out, err = rows(None, f"delete from public.platform_admins where user_id='{PLAT}';", role=None)
+check("The only owner cannot be removed", "must always have an owner" in err, f"{out!r} {err!r}")
+out, err = rows(None, f"update public.platform_admins set role='staff' where user_id='{PLAT}';", role=None)
+check("The only owner cannot be demoted", "must always have an owner" in err, f"{out!r} {err!r}")
+out, err = rows(None, f"""insert into public.platform_admins (user_id, role) values ('{NOBODY}', 'owner') \\g /dev/null
+  delete from public.platform_admins where user_id='{PLAT}' \\g /dev/null
+  select count(*) from public.platform_admins where role='owner';""", role=None)
+check("(control) With a second owner, the first can be removed", out == "1" and not err, f"{out!r} {err!r}")
+out, err = rows(None, f"""delete from public.platform_admins where user_id='{PLAT_STAFF}' \\g /dev/null
+  select count(*) from public.platform_events where kind='team.removed' and details->>'email'='kaya-staff@example.com' and details->>'role'='staff';""", role=None)
+check("Removing a team member is recorded in the activity feed", out == "1" and not err, f"{out!r} {err!r}")
+out, err = rows(None, "select count(*) from public.platform_events where kind='team.added';", role=None)
+check("Adding team members was recorded in the activity feed", out.isdigit() and int(out) >= 2, f"{out!r} {err!r}")
+
 print("== H. Suspension cuts a client off instantly ==")
 def suspended(sql, user): return psql(f"reset role;\nupdate public.organizations set status='suspended' where id='{ORG_A}';\nset local role authenticated;\n"+sql, user, role="authenticated")
 for name, sql, want in [("items", "select count(*) from public.items", "0"),
@@ -157,7 +199,7 @@ out, err = suspended(f"with x as (insert into public.items (name, department_id)
 check("Suspended Org A cannot create anything", bool(err) or out == "0", f"{out!r}")
 
 print("== I. Signed-out and no-access users ==")
-for t in ["items","stock_in","stock_out","departments","profiles","user_roles","organizations","audit_log","organization_billing"]:
+for t in ["items","stock_in","stock_out","departments","profiles","user_roles","organizations","audit_log","organization_billing","platform_admins"]:
     out, err = rows(None, f"select count(*) from public.{t};", role="anon")
     check(f"Signed-out visitor is denied on {t}", bool(err) and "permission denied" in err, f"{out!r} {err!r}")
 out, err = rows(None, "select public.has_role(gen_random_uuid(),'staff');", role="anon")

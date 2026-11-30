@@ -209,14 +209,17 @@ export type Database = {
       platform_admins: {
         Row: {
           created_at: string;
+          role: "owner" | "staff";
           user_id: string;
         };
         Insert: {
           created_at?: string;
+          role?: "owner" | "staff";
           user_id: string;
         };
         Update: {
           created_at?: string;
+          role?: "owner" | "staff";
           user_id?: string;
         };
         Relationships: [];
@@ -582,6 +585,7 @@ export type Database = {
       get_user_department: { Args: { _user_id: string }; Returns: string };
       recalc_item_balance: { Args: { _item_id: string }; Returns: undefined };
       is_platform_admin: { Args: never; Returns: boolean };
+      is_platform_owner: { Args: never; Returns: boolean };
       my_org_id: { Args: never; Returns: string };
       active_org_id: { Args: never; Returns: string };
       dept_in_my_org: { Args: { _department_id: string }; Returns: boolean };

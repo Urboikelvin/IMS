@@ -87,20 +87,22 @@ function ClientPanel({
           {[org.contact_name, org.contact_email, org.contact_phone].filter(Boolean).join(" · ") ||
             "No contact details yet"}
         </SheetDescription>
-        <div className="pt-2">
-          <button
-            type="button"
-            onClick={toggleStatus}
-            disabled={data.setStatus.isPending}
-            className={`rounded-lg border px-3 py-1.5 text-sm font-semibold transition-colors disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
-              suspended
-                ? "border-border hover:bg-secondary"
-                : "border-danger-border text-danger-strong hover:bg-danger-surface"
-            }`}
-          >
-            {suspended ? "Reactivate access" : "Suspend access"}
-          </button>
-        </div>
+        {data.canEdit ? (
+          <div className="pt-2">
+            <button
+              type="button"
+              onClick={toggleStatus}
+              disabled={data.setStatus.isPending}
+              className={`rounded-lg border px-3 py-1.5 text-sm font-semibold transition-colors disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+                suspended
+                  ? "border-border hover:bg-secondary"
+                  : "border-danger-border text-danger-strong hover:bg-danger-surface"
+              }`}
+            >
+              {suspended ? "Reactivate access" : "Suspend access"}
+            </button>
+          </div>
+        ) : null}
       </SheetHeader>
 
       <Tabs value={tab} onValueChange={(v) => onTabChange(v as ClientTab)} className="gap-0">
@@ -206,77 +208,83 @@ function BillingTab({ data, org }: { data: PlatformData; org: OrgRow }) {
         </div>
       </dl>
 
-      <form onSubmit={submit} className="flex flex-col gap-4 rounded-xl border border-border p-4">
-        <h3 className="text-sm font-bold">Record a payment</h3>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Months covered">
-            <select
-              value={months}
-              onChange={(e) => setMonths(Number(e.target.value))}
-              className="h-11 w-full rounded-lg border border-border bg-secondary px-3 text-sm outline-none focus:border-accent"
-            >
-              {[1, 2, 3, 6, 12, 24].map((m) => (
-                <option key={m} value={m}>
-                  {plural(m, "month")}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Amount received (₦)">
+      {data.canEdit ? (
+        <form onSubmit={submit} className="flex flex-col gap-4 rounded-xl border border-border p-4">
+          <h3 className="text-sm font-bold">Record a payment</h3>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Months covered">
+              <select
+                value={months}
+                onChange={(e) => setMonths(Number(e.target.value))}
+                className="h-11 w-full rounded-lg border border-border bg-secondary px-3 text-sm outline-none focus:border-accent"
+              >
+                {[1, 2, 3, 6, 12, 24].map((m) => (
+                  <option key={m} value={m}>
+                    {plural(m, "month")}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Amount received (₦)">
+              <TextInput
+                value={amountText}
+                inputMode="decimal"
+                onChange={(e) => {
+                  setTouched(true);
+                  setAmount(e.target.value);
+                }}
+                placeholder={fee > 0 ? undefined : "e.g. 150000"}
+              />
+            </Field>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Received on">
+              <TextInput type="date" value={paidOn} onChange={(e) => setPaidOn(e.target.value)} />
+            </Field>
+            <Field label="Reference">
+              <TextInput
+                value={reference}
+                onChange={(e) => setReference(e.target.value)}
+                placeholder="Transfer ref (optional)"
+              />
+            </Field>
+          </div>
+          <Field label="Note">
             <TextInput
-              value={amountText}
-              inputMode="decimal"
-              onChange={(e) => {
-                setTouched(true);
-                setAmount(e.target.value);
-              }}
-              placeholder={fee > 0 ? undefined : "e.g. 150000"}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="Optional"
             />
           </Field>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Received on">
-            <TextInput type="date" value={paidOn} onChange={(e) => setPaidOn(e.target.value)} />
-          </Field>
-          <Field label="Reference">
-            <TextInput
-              value={reference}
-              onChange={(e) => setReference(e.target.value)}
-              placeholder="Transfer ref (optional)"
+          <label className="flex items-start gap-3 text-sm">
+            <input
+              type="checkbox"
+              checked={extend}
+              onChange={(e) => setExtend(e.target.checked)}
+              className="mt-0.5 size-4 accent-[var(--color-accent)]"
             />
-          </Field>
-        </div>
-        <Field label="Note">
-          <TextInput
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            placeholder="Optional"
-          />
-        </Field>
-        <label className="flex items-start gap-3 text-sm">
-          <input
-            type="checkbox"
-            checked={extend}
-            onChange={(e) => setExtend(e.target.checked)}
-            className="mt-0.5 size-4 accent-[var(--color-accent)]"
-          />
-          <span>
-            Move the renewal date forward
-            <span className="block text-xs text-muted-foreground">
-              {preview
-                ? `New renewal date: ${preview}`
-                : "Untick this when logging an old payment, so the current date stays as it is."}
+            <span>
+              Move the renewal date forward
+              <span className="block text-xs text-muted-foreground">
+                {preview
+                  ? `New renewal date: ${preview}`
+                  : "Untick this when logging an old payment, so the current date stays as it is."}
+              </span>
             </span>
-          </span>
-        </label>
-        <button
-          type="submit"
-          disabled={data.recordPayment.isPending}
-          className="h-11 rounded-lg bg-primary text-sm font-semibold text-primary-foreground transition-opacity disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        >
-          {data.recordPayment.isPending ? "Recording…" : "Record payment"}
-        </button>
-      </form>
+          </label>
+          <button
+            type="submit"
+            disabled={data.recordPayment.isPending}
+            className="h-11 rounded-lg bg-primary text-sm font-semibold text-primary-foreground transition-opacity disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            {data.recordPayment.isPending ? "Recording…" : "Record payment"}
+          </button>
+        </form>
+      ) : (
+        <p className="rounded-lg bg-secondary px-4 py-3 text-sm text-muted-foreground">
+          You can view billing. Only the platform owner can record or void payments.
+        </p>
+      )}
 
       <section aria-labelledby="ledger-heading">
         <h3 id="ledger-heading" className="mb-2 text-sm font-bold">
@@ -302,14 +310,16 @@ function BillingTab({ data, org }: { data: PlatformData; org: OrgRow }) {
                   </p>
                   {p.note ? <p className="text-xs text-muted-foreground">{p.note}</p> : null}
                 </div>
-                <button
-                  type="button"
-                  onClick={() => voidPayment(p.id, p.amount, p.extended, p.months_covered)}
-                  disabled={data.voidPayment.isPending}
-                  className="rounded-lg px-3 py-1.5 text-xs font-semibold text-destructive hover:bg-danger-surface disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-ring"
-                >
-                  Void
-                </button>
+                {data.canEdit ? (
+                  <button
+                    type="button"
+                    onClick={() => voidPayment(p.id, p.amount, p.extended, p.months_covered)}
+                    disabled={data.voidPayment.isPending}
+                    className="rounded-lg px-3 py-1.5 text-xs font-semibold text-destructive hover:bg-danger-surface disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-ring"
+                  >
+                    Void
+                  </button>
+                ) : null}
               </li>
             ))}
           </ul>
@@ -382,6 +392,7 @@ function DetailsTab({ data, org }: { data: PlatformData; org: OrgRow }) {
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
+    if (!data.canEdit) return;
     if (!form.name.trim()) return void toast.error("Client name is required.");
     const fee = parseFee(form.monthlyFee);
     if (fee === null) return void toast.error("The monthly fee must be a number, or left blank.");
@@ -390,64 +401,73 @@ function DetailsTab({ data, org }: { data: PlatformData; org: OrgRow }) {
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-5">
-      <Field label="Client name">
-        <TextInput value={form.name} onChange={set("name")} />
-      </Field>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Contact person">
-          <TextInput value={form.contactName} onChange={set("contactName")} />
+      {!data.canEdit ? (
+        <p className="rounded-lg bg-secondary px-4 py-3 text-sm text-muted-foreground">
+          You can view these details. Only the platform owner can change them.
+        </p>
+      ) : null}
+      <fieldset disabled={!data.canEdit} className="m-0 flex min-w-0 flex-col gap-5 border-0 p-0">
+        <Field label="Client name">
+          <TextInput value={form.name} onChange={set("name")} />
         </Field>
-        <Field label="Contact phone">
-          <TextInput value={form.contactPhone} onChange={set("contactPhone")} />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Contact person">
+            <TextInput value={form.contactName} onChange={set("contactName")} />
+          </Field>
+          <Field label="Contact phone">
+            <TextInput value={form.contactPhone} onChange={set("contactPhone")} />
+          </Field>
+        </div>
+        <Field label="Contact email">
+          <TextInput type="email" value={form.contactEmail} onChange={set("contactEmail")} />
         </Field>
-      </div>
-      <Field label="Contact email">
-        <TextInput type="email" value={form.contactEmail} onChange={set("contactEmail")} />
-      </Field>
 
-      <div className="grid gap-4 border-t border-border pt-5 sm:grid-cols-2">
-        <Field label="Plan name">
+        <div className="grid gap-4 border-t border-border pt-5 sm:grid-cols-2">
+          <Field label="Plan name">
+            <TextInput
+              value={form.planName}
+              onChange={set("planName")}
+              disabled={!data.billingReady}
+            />
+          </Field>
+          <Field label="Monthly fee (₦)">
+            <TextInput
+              value={form.monthlyFee}
+              onChange={set("monthlyFee")}
+              inputMode="decimal"
+              disabled={!data.billingReady}
+            />
+          </Field>
+        </div>
+        <Field label="Subscription ends on">
           <TextInput
-            value={form.planName}
-            onChange={set("planName")}
-            disabled={!data.billingReady}
+            type="date"
+            value={form.subscriptionEndsOn}
+            onChange={set("subscriptionEndsOn")}
           />
         </Field>
-        <Field label="Monthly fee (₦)">
-          <TextInput
-            value={form.monthlyFee}
-            onChange={set("monthlyFee")}
-            inputMode="decimal"
+        <Field label="Private notes">
+          <textarea
+            value={form.billingNotes}
+            onChange={set("billingNotes")}
+            rows={3}
             disabled={!data.billingReady}
+            placeholder="Reseller, agreement reference… Only platform admins can see this."
+            className="w-full rounded-lg border border-border bg-secondary px-3 py-2 text-sm outline-none transition-colors focus:border-accent"
           />
         </Field>
-      </div>
-      <Field label="Subscription ends on">
-        <TextInput
-          type="date"
-          value={form.subscriptionEndsOn}
-          onChange={set("subscriptionEndsOn")}
-        />
-      </Field>
-      <Field label="Private notes">
-        <textarea
-          value={form.billingNotes}
-          onChange={set("billingNotes")}
-          rows={3}
-          disabled={!data.billingReady}
-          placeholder="Reseller, agreement reference… Only platform admins can see this."
-          className="w-full rounded-lg border border-border bg-secondary px-3 py-2 text-sm outline-none transition-colors focus:border-accent"
-        />
-      </Field>
-      {!data.billingReady ? <BillingNotReady /> : null}
+        {!data.billingReady ? <BillingNotReady /> : null}
+      </fieldset>
 
-      <button
-        type="submit"
-        disabled={data.saveClient.isPending}
-        className="h-11 rounded-lg bg-primary text-sm font-semibold text-primary-foreground transition-opacity disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-      >
-        {data.saveClient.isPending ? "Saving…" : "Save changes"}
-      </button>
+      {data.canEdit ? (
+        <button
+          type="submit"
+          disabled={data.saveClient.isPending}
+          className="h-11 rounded-lg bg-primary text-sm font-semibold text-primary-foreground transition-opacity disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          {data.saveClient.isPending ? "Saving…" : "Save changes"}
+        </button>
+      ) : null}
     </form>
   );
 }

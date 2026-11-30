@@ -459,6 +459,14 @@ export function describeEvent(
         tone: "warn",
       };
     }
+    case "team.added":
+    case "team.removed": {
+      const who = typeof d["email"] === "string" ? d["email"] : "Someone";
+      const level = d["role"] === "owner" ? "owner" : "staff";
+      return event.kind === "team.added"
+        ? { title: `${who} joined the KAYA team`, detail: `As ${level}`, tone: "muted" }
+        : { title: `${who} left the KAYA team`, detail: `Was ${level}`, tone: "warn" };
+    }
     default:
       return { title: `${name}: ${event.kind}`, detail: null, tone: "muted" };
   }

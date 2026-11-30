@@ -7,7 +7,8 @@
 //   - Tenant leaders can only create/remove people inside their OWN
 //     organization, and only roles their own role may manage
 //     (Super Admin: every role; Head Staff: Admin and Staff).
-//   - Only platform admins can onboard a new client organization.
+//   - Only the platform OWNER can onboard a new client organization or manage the
+//     KAYA team. KAYA staff (platform_admins with role "staff") are read-only.
 //   - Every input is validated against a schema before anything runs.
 //
 // NOTE: this file is imported from client route code, so it must NOT top-level
@@ -51,6 +52,14 @@ const createUserSchema = z.object({
 });
 
 const removeUserSchema = z.object({ userId: z.string().uuid() });
+
+const addPlatformStaffSchema = z.object({
+  name: z.string().trim().max(120, "The name is too long."),
+  email: emailSchema,
+  password: passwordSchema,
+});
+
+const removePlatformStaffSchema = z.object({ userId: z.string().uuid() });
 
 const createOrganizationSchema = z.object({
   name: z
@@ -128,14 +137,17 @@ async function requireOrgLeader(admin: AdminClient, userId: string) {
   return { role: caller.role as AppRole, organizationId: caller.organizationId };
 }
 
-async function requirePlatformAdmin(admin: AdminClient, userId: string) {
+/** Only the platform owner may change anything on the platform. KAYA staff can only look. */
+async function requirePlatformOwner(admin: AdminClient, userId: string) {
   const { data, error } = await admin
     .from("platform_admins")
-    .select("user_id")
+    .select("role")
     .eq("user_id", userId)
     .maybeSingle();
   if (error) throw new Error(error.message);
-  if (!data) throw new Error("Forbidden: platform administrators only.");
+  if (!data || data.role !== "owner") {
+    throw new Error("Forbidden: only the platform owner can do this.");
+  }
 }
 
 // Rate limiting for sensitive actions. Protects against a compromised session
@@ -364,7 +376,7 @@ export const createOrganizationFn = createServerFn({ method: "POST" })
     if (problem) throw new Error(problem);
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    await requirePlatformAdmin(supabaseAdmin, context.userId);
+    await requirePlatformOwner(supabaseAdmin, context.userId);
     await enforceRateLimit(supabaseAdmin, context.userId, "org_create");
 
     const { data: org, error: orgError } = await supabaseAdmin
@@ -430,4 +442,143 @@ export const createOrganizationFn = createServerFn({ method: "POST" })
       await supabaseAdmin.from("organizations").delete().eq("id", org.id);
       throw error;
     }
+  });
+
+// ---------------------------------------------------------------------------
+// The KAYA team (platform staff). Owner only.
+// ---------------------------------------------------------------------------
+
+export type PlatformTeamMember = {
+  userId: string;
+  name: string;
+  email: string;
+  role: "owner" | "staff";
+  addedAt: string;
+  lastSignInAt: string | null;
+};
+
+/** Everyone on the KAYA team, owner first. */
+export const listPlatformTeamFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<PlatformTeamMember[]> => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await requirePlatformOwner(supabaseAdmin, context.userId);
+
+    const { data: rows, error } = await supabaseAdmin
+      .from("platform_admins")
+      .select("user_id, role, created_at");
+    if (error) throw new Error(error.message);
+
+    const ids = (rows ?? []).map((r) => r.user_id);
+    const { data: profiles, error: profileError } = await supabaseAdmin
+      .from("profiles")
+      .select("id, name, email")
+      .in("id", ids);
+    if (profileError) throw new Error(profileError.message);
+    const profileById = new Map((profiles ?? []).map((p) => [p.id, p]));
+
+    const members = await Promise.all(
+      (rows ?? []).map(async (row): Promise<PlatformTeamMember> => {
+        const profile = profileById.get(row.user_id);
+        const { data: auth } = await supabaseAdmin.auth.admin.getUserById(row.user_id);
+        return {
+          userId: row.user_id,
+          name: profile?.name ?? "",
+          email: profile?.email ?? auth.user?.email ?? "",
+          role: row.role,
+          addedAt: row.created_at,
+          lastSignInAt: auth.user?.last_sign_in_at ?? null,
+        };
+      }),
+    );
+    return members.sort((a, b) =>
+      a.role === b.role ? a.addedAt.localeCompare(b.addedAt) : a.role === "owner" ? -1 : 1,
+    );
+  });
+
+/**
+ * Give a new person a KAYA staff login (read-only view of every client).
+ * Always creates a brand-new account: an email that already has an account is
+ * refused, so a client's user can never be quietly turned into KAYA staff.
+ */
+export const addPlatformStaffFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((data: unknown) => parseInput(addPlatformStaffSchema, data))
+  .handler(async ({ data, context }) => {
+    const problem = passwordProblem(data.password, data.email);
+    if (problem) throw new Error(problem);
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await requirePlatformOwner(supabaseAdmin, context.userId);
+    await enforceRateLimit(supabaseAdmin, context.userId, "team_add");
+
+    const name = data.name || data.email.split("@")[0];
+    const { data: created, error: createError } = await supabaseAdmin.auth.admin.createUser({
+      email: data.email,
+      password: data.password,
+      email_confirm: true,
+      user_metadata: { name },
+      app_metadata: { must_change_password: true },
+    });
+    if (createError) {
+      const exists = /already|registered|exists/i.test(createError.message);
+      throw new Error(
+        exists
+          ? "That email already has an account. Use a different email for a KAYA staff login."
+          : createError.message,
+      );
+    }
+    const userId = created.user?.id;
+    if (!userId) throw new Error("Could not create the staff account.");
+
+    const { error: teamError } = await supabaseAdmin
+      .from("platform_admins")
+      .insert({ user_id: userId, role: "staff" });
+    if (teamError) {
+      await supabaseAdmin.auth.admin.deleteUser(userId);
+      throw new Error(teamError.message);
+    }
+    return { userId, email: data.email, name };
+  });
+
+/** Remove a KAYA staff member. The owner can't be removed here, and nobody can remove themselves. */
+export const removePlatformStaffFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((data: unknown) => parseInput(removePlatformStaffSchema, data))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await requirePlatformOwner(supabaseAdmin, context.userId);
+    if (data.userId === context.userId) throw new Error("You can't remove yourself.");
+
+    const { data: target, error: targetError } = await supabaseAdmin
+      .from("platform_admins")
+      .select("role")
+      .eq("user_id", data.userId)
+      .maybeSingle();
+    if (targetError) throw new Error(targetError.message);
+    if (!target) throw new Error("That person isn't on the KAYA team.");
+    if (target.role === "owner") throw new Error("The platform owner can't be removed.");
+
+    await enforceRateLimit(supabaseAdmin, context.userId, "team_remove");
+
+    // Take them off the team first (the database logs this in the activity feed).
+    const { error: removeError } = await supabaseAdmin
+      .from("platform_admins")
+      .delete()
+      .eq("user_id", data.userId);
+    if (removeError) throw new Error(removeError.message);
+
+    // A login that existed only for KAYA work is deleted. If the same account also
+    // belongs to a client, it is left alone.
+    const { data: clientRole, error: roleError } = await supabaseAdmin
+      .from("user_roles")
+      .select("user_id")
+      .eq("user_id", data.userId)
+      .maybeSingle();
+    if (roleError) throw new Error(roleError.message);
+    if (!clientRole) {
+      const { error: deleteError } = await supabaseAdmin.auth.admin.deleteUser(data.userId);
+      if (deleteError) throw new Error(deleteError.message);
+    }
+    return { ok: true, accountDeleted: !clientRole };
   });

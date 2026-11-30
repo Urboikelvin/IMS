@@ -6,18 +6,40 @@ screens) guarantees one center can never read, change, or even detect another's 
 
 ## How it works
 
-| Piece                        | What it does                                                                                                              |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| **Organization**             | One per client center. Everyone belongs to exactly one.                                                                   |
-| **Platform admin** (you)     | Creates and manages clients from the new **Clients** page. Sees counts and activity only — _never_ a client's stock data. |
-| **Super Admin** (per client) | The client's top person. Adds their own departments, Head Staff, Admins and Staff.                                        |
-| **Suspend**                  | One click locks a whole client out instantly; their data is kept. Reactivate any time.                                    |
-| **Isolation**                | Postgres row-level security on every table, plus server-side checks on every privileged action.                           |
+| Piece                        | What it does                                                                                                                                                          |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Organization**             | One per client center. Everyone belongs to exactly one.                                                                                                               |
+| **Platform owner** (you)     | Creates and manages clients from the new **Clients** page. Sees counts and activity only — _never_ a client's stock data.                                             |
+| **KAYA staff** (your team)   | Sign in at the normal sign-in page and land on the **Platform** area. View every client's usage, billing and activity — _read-only_. Added by you from **KAYA team**. |
+| **Super Admin** (per client) | The client's top person. Adds their own departments, Head Staff, Admins and Staff.                                                                                    |
+| **Suspend**                  | One click locks a whole client out instantly; their data is kept. Reactivate any time.                                                                                |
+| **Isolation**                | Postgres row-level security on every table, plus server-side checks on every privileged action.                                                                       |
 
 Hosting is now **shared**: one Supabase project and one Vercel project serve every
 center, so adding a client no longer adds a hosting bill.
 
 ---
+
+## The KAYA team (platform owner vs. platform staff)
+
+The platform area has two levels, both listed in `platform_admins`:
+
+|                                                | Owner (you) | KAYA staff |
+| ---------------------------------------------- | :---------: | :--------: |
+| See every client, usage, billing, activity     |     Yes     |    Yes     |
+| Onboard, edit or suspend a client              |     Yes     |     No     |
+| Record or void a payment, change a fee         |     Yes     |     No     |
+| Add or remove KAYA staff                       |     Yes     |     No     |
+| See any client's stock, audit log or user list |     No      |     No     |
+
+- Add staff from **Platform → KAYA team**. It creates a brand-new login with a temporary password
+  (they must change it on first sign-in). An email that already has an account — for example a
+  client's user — is refused, so a client user can never be turned into KAYA staff.
+- Removing staff deletes their login, unless the same account also belongs to a client.
+- The platform can never be left without an owner (a database rule, not just a button).
+- Joins and leaves appear in the Platform activity feed.
+- Only SQL can create another **owner**:
+  `insert into public.platform_admins (user_id, role) select id, 'owner' from auth.users where email = '...';`
 
 ## Rollout — do these in order
 
@@ -38,8 +60,8 @@ organization called **Maslow** — nothing changes for today's users.
 New snippet, run once:
 
 ```sql
-insert into public.platform_admins (user_id)
-select id from auth.users where email = 'urboikelvin13@yahoo.com'
+insert into public.platform_admins (user_id, role)
+select id, 'owner' from auth.users where email = 'urboikelvin13@yahoo.com'
 on conflict do nothing;
 ```
 
