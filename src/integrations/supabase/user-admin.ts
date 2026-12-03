@@ -18,6 +18,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { AppRole } from "@/hooks/use-session";
+import { isMissingColumnError } from "@/lib/config-error";
 import { canManageRole, passwordProblem, roleLabel } from "@/lib/roles";
 
 type AdminClient = typeof import("@/integrations/supabase/client.server").supabaseAdmin;
@@ -144,11 +145,28 @@ async function requirePlatformOwner(admin: AdminClient, userId: string) {
     .select("role")
     .eq("user_id", userId)
     .maybeSingle();
-  if (error) throw new Error(error.message);
+  if (error) {
+    // Database not upgraded yet (no "role" column): before roles existed, every
+    // platform admin could do everything, so keep onboarding clients working.
+    if (isMissingColumnError(error)) {
+      const legacy = await admin
+        .from("platform_admins")
+        .select("user_id")
+        .eq("user_id", userId)
+        .maybeSingle();
+      if (legacy.error) throw new Error(legacy.error.message);
+      if (!legacy.data) throw new Error("Forbidden: only the platform owner can do this.");
+      return;
+    }
+    throw new Error(error.message);
+  }
   if (!data || data.role !== "owner") {
     throw new Error("Forbidden: only the platform owner can do this.");
   }
 }
+
+const TEAM_NEEDS_MIGRATION =
+  "The KAYA team needs a database update first: run supabase/migrations/20261123100000_platform_team.sql, then try again.";
 
 // Rate limiting for sensitive actions. Protects against a compromised session
 // hammering these endpoints — Supabase's own Auth limits don't cover custom
@@ -467,7 +485,7 @@ export const listPlatformTeamFn = createServerFn({ method: "POST" })
     const { data: rows, error } = await supabaseAdmin
       .from("platform_admins")
       .select("user_id, role, created_at");
-    if (error) throw new Error(error.message);
+    if (error) throw new Error(isMissingColumnError(error) ? TEAM_NEEDS_MIGRATION : error.message);
 
     const ids = (rows ?? []).map((r) => r.user_id);
     const { data: profiles, error: profileError } = await supabaseAdmin
@@ -536,7 +554,7 @@ export const addPlatformStaffFn = createServerFn({ method: "POST" })
       .insert({ user_id: userId, role: "staff" });
     if (teamError) {
       await supabaseAdmin.auth.admin.deleteUser(userId);
-      throw new Error(teamError.message);
+      throw new Error(isMissingColumnError(teamError) ? TEAM_NEEDS_MIGRATION : teamError.message);
     }
     return { userId, email: data.email, name };
   });

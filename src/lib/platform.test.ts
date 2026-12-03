@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   addMonthsIso,
+  BILLING_CYCLES,
+  CYCLE_MONTHS,
+  cyclePrice,
+  isBillingCycle,
+  monthlyEquivalent,
+  parseCycleAmount,
+  suggestedPaymentFor,
   daysUntil,
   describeEvent,
   formatDay,
@@ -166,5 +173,66 @@ describe("describeEvent", () => {
     expect(describeEvent({ ...base, kind: "something.new", details: "oops" }, money).title).toBe(
       "Acme Labs: something.new",
     );
+  });
+});
+
+describe("billing cycles", () => {
+  const monthly = { monthly_fee: 50000, billing_cycle: "monthly", cycle_amount: null } as const;
+  const quarterly = { monthly_fee: 50000, billing_cycle: "quarterly", cycle_amount: null } as const;
+  const annualDiscount = {
+    monthly_fee: 50000,
+    billing_cycle: "annual",
+    cycle_amount: 500000,
+  } as const;
+
+  it("knows how many months are in each cycle", () => {
+    expect(BILLING_CYCLES).toEqual(["monthly", "quarterly", "annual"]);
+    expect(CYCLE_MONTHS).toEqual({ monthly: 1, quarterly: 3, annual: 12 });
+    expect(isBillingCycle("quarterly")).toBe(true);
+    expect(isBillingCycle("weekly")).toBe(false);
+    expect(isBillingCycle(null)).toBe(false);
+  });
+
+  it("prices one cycle from the monthly rate when there is no agreed price", () => {
+    expect(cyclePrice(monthly)).toBe(50000);
+    expect(cyclePrice(quarterly)).toBe(150000);
+    expect(cyclePrice({ ...monthly, billing_cycle: "annual" })).toBe(600000);
+  });
+
+  it("uses the agreed price for one cycle when there is one (a discounted annual fee)", () => {
+    expect(cyclePrice(annualDiscount)).toBe(500000);
+  });
+
+  it("compares clients on a monthly basis", () => {
+    expect(monthlyEquivalent(monthly)).toBe(50000);
+    expect(monthlyEquivalent(quarterly)).toBe(50000);
+    expect(monthlyEquivalent(annualDiscount)).toBeCloseTo(41666.67, 2);
+  });
+
+  it("suggests rate x months when there is no agreed price", () => {
+    expect(suggestedPaymentFor(quarterly, 3)).toBe(150000);
+    expect(suggestedPaymentFor(quarterly, 12)).toBe(600000);
+    expect(suggestedPaymentFor(monthly, 1)).toBe(50000);
+  });
+
+  it("suggests the agreed price for a full cycle, and scales it for other lengths", () => {
+    expect(suggestedPaymentFor(annualDiscount, 12)).toBe(500000);
+    expect(suggestedPaymentFor(annualDiscount, 6)).toBe(250000);
+    expect(suggestedPaymentFor(annualDiscount, 24)).toBe(1000000);
+  });
+
+  it("suggests nothing when no price is set", () => {
+    expect(suggestedPaymentFor(undefined, 3)).toBe(0);
+    expect(suggestedPaymentFor({ ...monthly, monthly_fee: 0 }, 3)).toBe(0);
+  });
+
+  it("reads the optional agreed price box", () => {
+    expect(parseCycleAmount("")).toEqual({ ok: true, value: null });
+    expect(parseCycleAmount("   ")).toEqual({ ok: true, value: null });
+    expect(parseCycleAmount("500,000")).toEqual({ ok: true, value: 500000 });
+    expect(parseCycleAmount("1 250 000.256")).toEqual({ ok: true, value: 1250000.26 });
+    expect(parseCycleAmount("0")).toEqual({ ok: false });
+    expect(parseCycleAmount("-5")).toEqual({ ok: false });
+    expect(parseCycleAmount("abc")).toEqual({ ok: false });
   });
 });

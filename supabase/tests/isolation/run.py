@@ -169,6 +169,21 @@ expect_allowed("(control) Owner CAN edit a client's details", PLAT, f"update pub
 expect_allowed("(control) Owner CAN change a client's fee", PLAT, f"update public.organization_billing set monthly_fee=60000 where organization_id='{ORG_A}'")
 expect_blocked("Owner cannot write the team through the API (server only)", PLAT, f"insert into public.platform_admins (user_id, role) values ('{NOBODY}', 'staff')")
 
+print("== G2b. Billing cycle and agreed price ==")
+out, err = rows(PLAT, f"select billing_cycle||'/'||coalesce(cycle_amount::text,'none') from public.organization_billing where organization_id='{ORG_A}';")
+check("Existing clients default to monthly with no agreed price", out == "monthly/none" and not err, f"{out!r} {err!r}")
+expect_allowed("(control) Owner CAN set a client's billing cycle", PLAT, f"update public.organization_billing set billing_cycle='annual' where organization_id='{ORG_A}'")
+expect_allowed("(control) Owner CAN set an agreed price", PLAT, f"update public.organization_billing set cycle_amount=500000 where organization_id='{ORG_A}'")
+expect_blocked("Staff cannot change a client's billing cycle", PLAT_STAFF, f"update public.organization_billing set billing_cycle='quarterly' where organization_id='{ORG_A}'")
+expect_blocked("Staff cannot set an agreed price", PLAT_STAFF, f"update public.organization_billing set cycle_amount=1 where organization_id='{ORG_A}'")
+expect_blocked("A client cannot change its own billing cycle", A_SUPER, f"update public.organization_billing set billing_cycle='annual' where organization_id='{ORG_A}'")
+for label, sql in [("an unknown cycle", "billing_cycle='weekly'"), ("a zero agreed price", "cycle_amount=0"), ("a negative agreed price", "cycle_amount=-5")]:
+    out, err = rows(None, f"update public.organization_billing set {sql} where organization_id='{ORG_A}';", role=None)
+    check(f"The database itself rejects {label}", "violates check constraint" in err, f"{out!r} {err!r}")
+out, err = rows(PLAT, f"""update public.organization_billing set billing_cycle='quarterly', cycle_amount=120000 where organization_id='{ORG_A}' \\g /dev/null
+  select public.record_client_payment('{ORG_A}', 120000, current_date, 3);""")
+check("A quarterly payment (3 months) is accepted and extends the date", bool(re.match(r"\d{4}-\d{2}-\d{2}$", out)) and not err, f"{out!r} {err!r}")
+
 print("== G3. The platform always keeps an owner; team changes are logged ==")
 out, err = rows(None, f"delete from public.platform_admins where user_id='{PLAT}';", role=None)
 check("The only owner cannot be removed", "must always have an owner" in err, f"{out!r} {err!r}")

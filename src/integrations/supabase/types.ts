@@ -458,21 +458,27 @@ export type Database = {
       };
       organization_billing: {
         Row: {
+          billing_cycle: "monthly" | "quarterly" | "annual";
           billing_notes: string | null;
+          cycle_amount: number | null;
           monthly_fee: number;
           organization_id: string;
           plan_name: string | null;
           updated_at: string;
         };
         Insert: {
+          billing_cycle?: "monthly" | "quarterly" | "annual";
           billing_notes?: string | null;
+          cycle_amount?: number | null;
           monthly_fee?: number;
           organization_id: string;
           plan_name?: string | null;
           updated_at?: string;
         };
         Update: {
+          billing_cycle?: "monthly" | "quarterly" | "annual";
           billing_notes?: string | null;
+          cycle_amount?: number | null;
           monthly_fee?: number;
           organization_id?: string;
           plan_name?: string | null;

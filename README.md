@@ -77,5 +77,43 @@ Prefer working locally? You need Node.js and npm — [install with nvm](https://
 git clone <this-repository-url>
 cd <repository-name>
 npm i
+cp .env.example .env    # then fill in your Supabase values (see below)
 npm run dev
+```
+
+### Before it will run: the `.env` file
+
+The app needs to know which Supabase project to talk to. The `.env` file is never
+committed to git, so a fresh download doesn't have one. Copy `.env.example` to `.env` and fill in
+the values from Supabase → Project Settings → API:
+
+| Variable                                             | Where it's used                                         |
+| ---------------------------------------------------- | ------------------------------------------------------- |
+| `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` | The browser                                             |
+| `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`           | The server (same values as above)                       |
+| `SUPABASE_SERVICE_ROLE_KEY`                          | Server only: adding users and clients. **Keep secret.** |
+
+Restart `npm run dev` after editing `.env`; it is only read at start-up.
+
+### If a page says "This page didn't load"
+
+- **No `.env`, or an empty value:** the app now shows a "isn't connected to a database yet"
+  screen explaining this. Fix `.env` and restart.
+- **Running locally:** the screen also prints the real error message underneath (this only appears
+  in development, never in production).
+- **You updated the code but a new feature (such as KAYA team) is missing or errors:** the database
+  is probably missing the newest migration. Apply the files in `supabase/migrations/` in filename
+  order (the newest is `20261123100000_platform_team.sql`), then reload. `supabase/tests/staging_selftest.sql`
+  tells you which recent migration is missing.
+- **You deployed, but nothing changed:** redeploy the latest code, then hard-refresh the browser
+  (Ctrl+Shift+R) to drop the old copy.
+
+### Running the checks
+
+```sh
+npx tsc --noEmit       # types
+npm run lint           # lint
+npm test               # unit tests
+npm run build          # production build
+bash supabase/tests/run-local.sh   # database tests on a throwaway PostgreSQL (needs psql + python3)
 ```

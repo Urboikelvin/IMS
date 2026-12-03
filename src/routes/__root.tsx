@@ -12,6 +12,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { supabase } from "@/integrations/supabase/client";
 
 import appCss from "../styles.css?url";
+import { isMissingConfigError } from "../lib/config-error";
 import { reportError } from "../lib/error-reporting";
 import { APP_NAME } from "@/lib/brand";
 
@@ -40,9 +41,46 @@ function NotFoundComponent() {
 function ErrorComponent({ error, reset }: { error: unknown; reset: () => void }) {
   console.error(error);
   const router = useRouter();
+  const notConfigured = isMissingConfigError(error);
   useEffect(() => {
-    reportError(error, { boundary: "tanstack_root_error_component" });
-  }, [error]);
+    if (!notConfigured) reportError(error, { boundary: "tanstack_root_error_component" });
+  }, [error, notConfigured]);
+
+  if (notConfigured) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background px-4">
+        <div className="max-w-lg text-left">
+          <h1 className="text-xl font-semibold tracking-tight text-foreground">
+            {APP_NAME} isn't connected to a database yet
+          </h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            The app can't find its Supabase settings. This is a setup step, not a bug:
+          </p>
+          <ol className="mt-4 list-decimal space-y-2 pl-5 text-sm text-foreground">
+            <li>
+              In the project folder, copy <code className="font-mono">.env.example</code> to a new
+              file named <code className="font-mono">.env</code>.
+            </li>
+            <li>
+              Fill in <code className="font-mono">VITE_SUPABASE_URL</code> and{" "}
+              <code className="font-mono">VITE_SUPABASE_PUBLISHABLE_KEY</code> (and the matching{" "}
+              <code className="font-mono">SUPABASE_URL</code> /{" "}
+              <code className="font-mono">SUPABASE_PUBLISHABLE_KEY</code>) from your Supabase
+              project: Project Settings → API.
+            </li>
+            <li>
+              For adding users and clients, also set{" "}
+              <code className="font-mono">SUPABASE_SERVICE_ROLE_KEY</code> (server only).
+            </li>
+            <li>
+              Stop the app and start it again (<code className="font-mono">npm run dev</code>).
+              Changes to <code className="font-mono">.env</code> are only read at start-up.
+            </li>
+          </ol>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -53,6 +91,11 @@ function ErrorComponent({ error, reset }: { error: unknown; reset: () => void })
         <p className="mt-2 text-sm text-muted-foreground">
           Something went wrong on our end. You can try refreshing or head back home.
         </p>
+        {import.meta.env.DEV ? (
+          <pre className="mt-4 max-h-48 overflow-auto rounded-md bg-secondary p-3 text-left text-xs text-foreground">
+            {error instanceof Error ? error.message : String(error)}
+          </pre>
+        ) : null}
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button
             onClick={() => {

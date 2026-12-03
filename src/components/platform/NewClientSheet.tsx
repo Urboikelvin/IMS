@@ -8,7 +8,14 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { parseFee } from "@/lib/platform";
+import {
+  BILLING_CYCLES,
+  CYCLE_LABEL,
+  CYCLE_PER,
+  parseCycleAmount,
+  parseFee,
+  type BillingCycle,
+} from "@/lib/platform";
 import { MIN_PASSWORD_LENGTH, passwordProblem } from "@/lib/roles";
 import type { PlatformData } from "./usePlatformData";
 
@@ -20,6 +27,8 @@ const empty = {
   subscriptionEndsOn: "",
   planName: "",
   monthlyFee: "",
+  billingCycle: "monthly" as BillingCycle,
+  cycleAmount: "",
   adminName: "",
   adminEmail: "",
   adminPassword: "",
@@ -45,10 +54,13 @@ export function NewClientSheet({
     const passwordIssue = passwordProblem(form.adminPassword, form.adminEmail);
     if (passwordIssue) return void toast.error(passwordIssue);
     const fee = parseFee(form.monthlyFee);
-    if (fee === null) return void toast.error("The monthly fee must be a number, or left blank.");
+    if (fee === null) return void toast.error("The monthly rate must be a number, or left blank.");
+    const agreed = parseCycleAmount(form.cycleAmount);
+    if (!agreed.ok)
+      return void toast.error("The agreed price must be a number above zero, or left blank.");
 
     data.createClient.mutate(
-      { ...form, monthlyFee: fee, billingNotes: "" },
+      { ...form, monthlyFee: fee, cycleAmount: agreed.value, billingNotes: "" },
       {
         onSuccess: () => {
           setForm(empty);
@@ -112,7 +124,7 @@ export function NewClientSheet({
                   placeholder="e.g. Standard"
                 />
               </Field>
-              <Field label="Monthly fee (₦)">
+              <Field label="Standard monthly rate (₦)">
                 <TextInput
                   value={form.monthlyFee}
                   onChange={set("monthlyFee")}
@@ -121,6 +133,36 @@ export function NewClientSheet({
                 />
               </Field>
             </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Billing cycle">
+                <select
+                  value={form.billingCycle}
+                  onChange={(e) =>
+                    setForm({ ...form, billingCycle: e.target.value as BillingCycle })
+                  }
+                  className="h-11 w-full rounded-lg border border-border bg-secondary px-3 text-sm outline-none focus:border-accent"
+                >
+                  {BILLING_CYCLES.map((cycle) => (
+                    <option key={cycle} value={cycle}>
+                      {CYCLE_LABEL[cycle]}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label={`Agreed price ${CYCLE_PER[form.billingCycle]} (₦, optional)`}>
+                <TextInput
+                  value={form.cycleAmount}
+                  onChange={set("cycleAmount")}
+                  inputMode="decimal"
+                  placeholder="Leave blank to use rate × months"
+                />
+              </Field>
+            </div>
+            <p className="-mt-2 text-xs text-muted-foreground">
+              How often they normally pay. The agreed price is for one full cycle (for example a
+              discounted annual fee) and is what you're prompted to collect when recording a
+              payment.
+            </p>
             <Field label="Subscription ends on">
               <TextInput
                 type="date"

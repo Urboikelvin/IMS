@@ -13,11 +13,18 @@ export type OrgRow = {
   created_at: string;
 };
 
+export type BillingCycle = "monthly" | "quarterly" | "annual";
+
 export type BillingRow = {
   organization_id: string;
   plan_name: string | null;
+  /** The standard monthly rate. */
   monthly_fee: number;
   billing_notes: string | null;
+  /** How often this client normally pays. */
+  billing_cycle: BillingCycle;
+  /** Optional agreed price for ONE cycle (e.g. a discounted annual fee). */
+  cycle_amount: number | null;
 };
 
 export type PaymentRow = {
@@ -246,7 +253,8 @@ export function attentionItems(
   const items: AttentionItem[] = [];
   for (const org of orgs) {
     if (org.status !== "active") continue;
-    const fee = billingByOrg.get(org.id)?.monthly_fee ?? 0;
+    const billing = billingByOrg.get(org.id);
+    const fee = billing ? monthlyEquivalent(billing) : 0;
     const health = subscriptionHealth(org, now);
 
     if (health.key === "overdue") items.push({ org, kind: "overdue", reason: health.detail, fee });
@@ -327,6 +335,78 @@ export function parseFee(text: string): number | null {
 
 export function suggestedPayment(monthlyFee: number, months: number): number {
   return round2(monthlyFee * months);
+}
+
+// ---------------------------------------------------------------------------
+// Billing cycles: monthly, quarterly, annual
+// ---------------------------------------------------------------------------
+
+export const BILLING_CYCLES: BillingCycle[] = ["monthly", "quarterly", "annual"];
+
+/** Months in one billing period. */
+export const CYCLE_MONTHS: Record<BillingCycle, number> = {
+  monthly: 1,
+  quarterly: 3,
+  annual: 12,
+};
+
+export const CYCLE_LABEL: Record<BillingCycle, string> = {
+  monthly: "Monthly",
+  quarterly: "Quarterly (every 3 months)",
+  annual: "Annual (every 12 months)",
+};
+
+/** "per month" / "per quarter" / "per year" */
+export const CYCLE_PER: Record<BillingCycle, string> = {
+  monthly: "per month",
+  quarterly: "per quarter",
+  annual: "per year",
+};
+
+export function isBillingCycle(value: unknown): value is BillingCycle {
+  return value === "monthly" || value === "quarterly" || value === "annual";
+}
+
+type BillingTerms = Pick<BillingRow, "monthly_fee" | "billing_cycle" | "cycle_amount">;
+
+function hasAgreedPrice(billing: BillingTerms): boolean {
+  return billing.cycle_amount !== null && billing.cycle_amount > 0;
+}
+
+/** What ONE billing period costs: the agreed price if there is one, otherwise rate x months. */
+export function cyclePrice(billing: BillingTerms): number {
+  if (hasAgreedPrice(billing)) return round2(billing.cycle_amount ?? 0);
+  return round2(billing.monthly_fee * CYCLE_MONTHS[billing.billing_cycle]);
+}
+
+/** The same price spread over months, so every client is comparable ("fee at risk"). */
+export function monthlyEquivalent(billing: BillingTerms): number {
+  if (hasAgreedPrice(billing)) {
+    return round2((billing.cycle_amount ?? 0) / CYCLE_MONTHS[billing.billing_cycle]);
+  }
+  return round2(billing.monthly_fee);
+}
+
+/**
+ * Suggested payment for a given number of months. An agreed cycle price is scaled
+ * (a client with a 12-month price of 1,000,000 paying 6 months is suggested 500,000);
+ * otherwise it is the standard monthly rate x months. 0 means "nothing to suggest".
+ */
+export function suggestedPaymentFor(billing: BillingTerms | undefined, months: number): number {
+  if (!billing) return 0;
+  if (hasAgreedPrice(billing)) {
+    return round2(((billing.cycle_amount ?? 0) * months) / CYCLE_MONTHS[billing.billing_cycle]);
+  }
+  return suggestedPayment(billing.monthly_fee, months);
+}
+
+/** Reads the optional "agreed price per cycle" box. Blank means no agreed price. */
+export function parseCycleAmount(text: string): { ok: true; value: number | null } | { ok: false } {
+  const cleaned = text.replace(/[,\s]/g, "");
+  if (cleaned === "") return { ok: true, value: null };
+  const value = Number(cleaned);
+  if (!Number.isFinite(value) || value <= 0) return { ok: false };
+  return { ok: true, value: round2(value) };
 }
 
 export type FleetSummary = {

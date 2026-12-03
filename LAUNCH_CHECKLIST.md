@@ -21,6 +21,7 @@ Run these in the Supabase SQL editor, **in this order**:
 3. `supabase/migrations/20261104100000_roles_audit_and_limits.sql`
 4. `supabase/migrations/20261104110000_tighten_privileges.sql`
 5. `supabase/migrations/20261123100000_platform_team.sql` (adds the KAYA team: your existing platform-admin row becomes the **owner**)
+6. `supabase/migrations/20261130100000_billing_cycle.sql` (adds each client's billing cycle and optional agreed price; existing clients stay monthly)
 
 Then run **`supabase/tests/staging_selftest.sql`**. It ends with an "error", which is normal and rolls everything back. You want to see `SELF-TEST PASSED`. If it says `FAILED`, send me the message. If it says a migration "does not appear to be applied", run that file and try again.
 

@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { fetchPlatformRole, type PlatformRole } from "@/lib/platform-role";
 
 export function useCurrentUser() {
   return useQuery({
@@ -13,8 +14,7 @@ export function useCurrentUser() {
 
 export type AppRole = "super_admin" | "head_staff" | "admin" | "staff";
 
-/** A member of the KAYA team: the owner can change things, staff can only look. */
-export type PlatformRole = "owner" | "staff";
+export type { PlatformRole };
 
 export type Organization = { id: string; name: string; status: "active" | "suspended" };
 
@@ -57,16 +57,13 @@ export function useRole() {
   const platformQuery = useQuery({
     queryKey: ["platform-admin", user?.id],
     enabled: !!user?.id,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("platform_admins")
-        .select("role")
-        .eq("user_id", user!.id)
-        .maybeSingle();
-      if (error) throw error;
-      // null = not on the KAYA team at all.
-      return data ? (data.role as PlatformRole) : null;
-    },
+    // null = not on the KAYA team at all.
+    queryFn: () =>
+      fetchPlatformRole(
+        () => supabase.from("platform_admins").select("role").eq("user_id", user!.id).maybeSingle(),
+        () =>
+          supabase.from("platform_admins").select("user_id").eq("user_id", user!.id).maybeSingle(),
+      ),
   });
 
   const organizationId = roleQuery.data?.organizationId ?? null;

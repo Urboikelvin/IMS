@@ -58,6 +58,12 @@ begin
   if to_regproc('public.is_platform_owner') is null then
     missing := missing || '20261123100000_platform_team.sql';
   end if;
+  if not exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'organization_billing' and column_name = 'billing_cycle'
+  ) then
+    missing := missing || '20261130100000_billing_cycle.sql';
+  end if;
   if cardinality(missing) > 0 then
     raise exception E'SELF-TEST SETUP: these migrations do not appear to be applied on this database yet:\n- %\nApply them in file-name order, then run this test again.',
       array_to_string(missing, E'\n- ');

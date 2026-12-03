@@ -1,6 +1,8 @@
 import { useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import {
+  CYCLE_PER,
+  cyclePrice,
   formatDay,
   formatNaira,
   plural,
@@ -25,15 +27,19 @@ export function ClientsTable({
 
   const rows = useMemo(() => {
     const attentionIds = new Set(data.attention.map((a) => a.org.id));
-    return data.orgList.map((org) => ({
-      org,
-      health: subscriptionHealth(org),
-      usage: usageSignal(org, data.overviewByOrg.get(org.id)),
-      stats: data.overviewByOrg.get(org.id),
-      fee: data.billingByOrg.get(org.id)?.monthly_fee ?? 0,
-      plan: data.billingByOrg.get(org.id)?.plan_name ?? null,
-      needsAttention: attentionIds.has(org.id),
-    }));
+    return data.orgList.map((org) => {
+      const billing = data.billingByOrg.get(org.id);
+      return {
+        org,
+        health: subscriptionHealth(org),
+        usage: usageSignal(org, data.overviewByOrg.get(org.id)),
+        stats: data.overviewByOrg.get(org.id),
+        price: billing ? cyclePrice(billing) : 0,
+        per: billing ? CYCLE_PER[billing.billing_cycle] : "",
+        plan: billing?.plan_name ?? null,
+        needsAttention: attentionIds.has(org.id),
+      };
+    });
   }, [data.orgList, data.attention, data.overviewByOrg, data.billingByOrg]);
 
   const counts = {
@@ -116,7 +122,7 @@ export function ClientsTable({
                 Subscription
               </th>
               <th scope="col" className="px-4 py-3">
-                Monthly fee
+                Billing
               </th>
               <th scope="col" className="px-6 py-3">
                 Usage
@@ -145,7 +151,7 @@ export function ClientsTable({
                 </td>
               </tr>
             ) : (
-              visible.map(({ org, health, usage, stats, fee, plan }) => (
+              visible.map(({ org, health, usage, stats, price, per, plan }) => (
                 <tr
                   key={org.id}
                   onClick={() => onOpen(org.id)}
@@ -178,8 +184,13 @@ export function ClientsTable({
                     ) : null}
                   </td>
                   <td className="px-4 py-4 font-medium tabular-nums">
-                    {fee > 0 ? (
-                      formatNaira(fee)
+                    {price > 0 ? (
+                      <>
+                        {formatNaira(price)}
+                        <span className="block text-xs font-normal text-muted-foreground">
+                          {per}
+                        </span>
+                      </>
                     ) : (
                       <span className="font-normal text-muted-foreground">Not set</span>
                     )}

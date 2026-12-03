@@ -41,6 +41,18 @@ The platform area has two levels, both listed in `platform_admins`:
 - Only SQL can create another **owner**:
   `insert into public.platform_admins (user_id, role) select id, 'owner' from auth.users where email = '...';`
 
+## Billing cycles
+
+Each client has a **billing cycle** (monthly, quarterly or annual) and an optional **agreed price
+for one cycle** (for example a discounted annual fee), plus the **standard monthly rate**.
+
+- Recording a payment pre-selects the right number of months for the client's cycle (1, 3 or 12).
+  You can still choose any length (1–36 months) when a client pays differently.
+- The suggested amount is the agreed price (scaled if you pick a different length), or the standard
+  monthly rate × months if there is no agreed price. You can always overwrite the amount received.
+- Existing clients are unchanged: they become monthly with no agreed price.
+- Only the platform owner can change billing terms.
+
 ## Rollout — do these in order
 
 > Run the database step, then deploy the code right after. Between the two, only

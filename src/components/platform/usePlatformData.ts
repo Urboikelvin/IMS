@@ -4,12 +4,14 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useRole } from "@/hooks/use-session";
 import { createOrganizationFn } from "@/integrations/supabase/user-admin";
+import { isMissingColumnError } from "@/lib/config-error";
 import { errorMessage, fetchAllRows } from "@/lib/inventory";
 import {
   attentionItems,
   fleetSummary,
   paymentsByOrg,
   formatNaira,
+  type BillingCycle,
   type BillingRow,
   type EventRow,
   type OrgRow,
@@ -24,7 +26,11 @@ export type ClientDetails = {
   contactPhone: string;
   subscriptionEndsOn: string;
   planName: string;
+  /** Standard monthly rate. */
   monthlyFee: number;
+  billingCycle: BillingCycle;
+  /** Agreed price for one cycle, or null to use monthlyFee x months. */
+  cycleAmount: number | null;
   billingNotes: string;
 };
 
@@ -90,10 +96,29 @@ export function usePlatformData() {
       fetchAllRows<BillingRow>((from, to) =>
         supabase
           .from("organization_billing")
-          .select("organization_id, plan_name, monthly_fee, billing_notes")
+          .select(
+            "organization_id, plan_name, monthly_fee, billing_notes, billing_cycle, cycle_amount",
+          )
           .order("organization_id")
           .range(from, to),
-      ),
+      ).catch(async (error: unknown) => {
+        // The billing-cycle migration isn't applied yet: show everything as monthly
+        // with no agreed price, exactly how it behaved before, rather than failing.
+        if (!isMissingColumnError(error)) throw error;
+        const rows = await fetchAllRows<Omit<BillingRow, "billing_cycle" | "cycle_amount">>(
+          (from, to) =>
+            supabase
+              .from("organization_billing")
+              .select("organization_id, plan_name, monthly_fee, billing_notes")
+              .order("organization_id")
+              .range(from, to),
+        );
+        return rows.map((row): BillingRow => ({
+          ...row,
+          billing_cycle: "monthly",
+          cycle_amount: null,
+        }));
+      }),
   });
 
   const payments = useQuery({
@@ -151,18 +176,37 @@ export function usePlatformData() {
 
   async function saveBilling(
     orgId: string,
-    details: Pick<ClientDetails, "planName" | "monthlyFee" | "billingNotes">,
+    details: Pick<
+      ClientDetails,
+      "planName" | "monthlyFee" | "billingCycle" | "cycleAmount" | "billingNotes"
+    >,
   ) {
-    const { error } = await supabase.from("organization_billing").upsert(
-      {
-        organization_id: orgId,
-        plan_name: details.planName.trim() || null,
-        monthly_fee: details.monthlyFee,
-        billing_notes: details.billingNotes.trim() || null,
-      },
-      { onConflict: "organization_id" },
-    );
-    if (error) throw error;
+    const base = {
+      organization_id: orgId,
+      plan_name: details.planName.trim() || null,
+      monthly_fee: details.monthlyFee,
+      billing_notes: details.billingNotes.trim() || null,
+    };
+    const { error } = await supabase
+      .from("organization_billing")
+      .upsert(
+        { ...base, billing_cycle: details.billingCycle, cycle_amount: details.cycleAmount },
+        { onConflict: "organization_id" },
+      );
+    if (!error) return;
+    if (!isMissingColumnError(error)) throw error;
+
+    // Database without the billing-cycle migration: a plain monthly client can still be
+    // saved the old way; anything using the new fields needs the migration first.
+    if (details.billingCycle !== "monthly" || details.cycleAmount !== null) {
+      throw new Error(
+        "Billing cycles need a database update first: run supabase/migrations/20261130100000_billing_cycle.sql, then try again.",
+      );
+    }
+    const { error: legacyError } = await supabase
+      .from("organization_billing")
+      .upsert(base, { onConflict: "organization_id" });
+    if (legacyError) throw legacyError;
   }
 
   const createClient = useMutation({

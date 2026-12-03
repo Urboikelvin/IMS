@@ -11,16 +11,23 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { localDateString } from "@/lib/inventory";
 import {
+  BILLING_CYCLES,
+  CYCLE_LABEL,
+  CYCLE_MONTHS,
+  CYCLE_PER,
+  cyclePrice,
   formatDay,
   formatNaira,
   parseAmount,
+  parseCycleAmount,
   parseFee,
   plural,
   relativeTime,
   renewalAfterPayment,
   subscriptionHealth,
-  suggestedPayment,
+  suggestedPaymentFor,
   usageSignal,
+  type BillingCycle,
   type OrgRow,
 } from "@/lib/platform";
 import { StatusPill } from "./ui";
@@ -139,12 +146,12 @@ function BillingNotReady() {
 
 function BillingTab({ data, org }: { data: PlatformData; org: OrgRow }) {
   const billing = data.billingByOrg.get(org.id);
-  const fee = billing?.monthly_fee ?? 0;
   const ledger = data.paymentsByOrg.get(org.id);
   const collected = ledger?.total ?? 0;
   const health = subscriptionHealth(org);
 
-  const [months, setMonths] = useState(1);
+  // A quarterly client defaults to 3 months, an annual one to 12.
+  const [months, setMonths] = useState(() => CYCLE_MONTHS[billing?.billing_cycle ?? "monthly"]);
   const [amount, setAmount] = useState("");
   const [touched, setTouched] = useState(false);
   const [paidOn, setPaidOn] = useState(localDateString());
@@ -154,7 +161,8 @@ function BillingTab({ data, org }: { data: PlatformData; org: OrgRow }) {
 
   if (!data.billingReady) return <BillingNotReady />;
 
-  const suggested = fee > 0 ? String(suggestedPayment(fee, months)) : "";
+  const suggestedAmount = suggestedPaymentFor(billing, months);
+  const suggested = suggestedAmount > 0 ? String(suggestedAmount) : "";
   const amountText = touched ? amount : suggested;
   const preview =
     extend && paidOn
@@ -191,10 +199,17 @@ function BillingTab({ data, org }: { data: PlatformData; org: OrgRow }) {
     <div className="flex flex-col gap-6">
       <dl className="grid gap-4 sm:grid-cols-3">
         <div>
-          <dt className="text-sm text-muted-foreground">Monthly fee</dt>
+          <dt className="text-sm text-muted-foreground">Billing</dt>
           <dd className="text-lg font-bold tabular-nums">
-            {fee > 0 ? formatNaira(fee) : "Not set"}
+            {billing && cyclePrice(billing) > 0
+              ? `${formatNaira(cyclePrice(billing))} ${CYCLE_PER[billing.billing_cycle]}`
+              : "Not set"}
           </dd>
+          {billing && billing.cycle_amount !== null && billing.monthly_fee > 0 ? (
+            <p className="text-xs text-muted-foreground">
+              Standard rate {formatNaira(billing.monthly_fee)} a month
+            </p>
+          ) : null}
         </div>
         <div>
           <dt className="text-sm text-muted-foreground">Paid until</dt>
@@ -233,7 +248,7 @@ function BillingTab({ data, org }: { data: PlatformData; org: OrgRow }) {
                   setTouched(true);
                   setAmount(e.target.value);
                 }}
-                placeholder={fee > 0 ? undefined : "e.g. 150000"}
+                placeholder={suggestedAmount > 0 ? undefined : "e.g. 150000"}
               />
             </Field>
           </div>
@@ -384,6 +399,8 @@ function DetailsTab({ data, org }: { data: PlatformData; org: OrgRow }) {
     subscriptionEndsOn: org.subscription_ends_on ?? "",
     planName: billing?.plan_name ?? "",
     monthlyFee: billing && billing.monthly_fee > 0 ? String(billing.monthly_fee) : "",
+    billingCycle: (billing?.billing_cycle ?? "monthly") as BillingCycle,
+    cycleAmount: billing?.cycle_amount != null ? String(billing.cycle_amount) : "",
     billingNotes: billing?.billing_notes ?? "",
   });
   const set =
@@ -396,7 +413,13 @@ function DetailsTab({ data, org }: { data: PlatformData; org: OrgRow }) {
     if (!form.name.trim()) return void toast.error("Client name is required.");
     const fee = parseFee(form.monthlyFee);
     if (fee === null) return void toast.error("The monthly fee must be a number, or left blank.");
-    data.saveClient.mutate({ orgId: org.id, details: { ...form, monthlyFee: fee } });
+    const agreed = parseCycleAmount(form.cycleAmount);
+    if (!agreed.ok)
+      return void toast.error("The agreed price must be a number above zero, or left blank.");
+    data.saveClient.mutate({
+      orgId: org.id,
+      details: { ...form, monthlyFee: fee, cycleAmount: agreed.value },
+    });
   }
 
   return (
@@ -430,11 +453,36 @@ function DetailsTab({ data, org }: { data: PlatformData; org: OrgRow }) {
               disabled={!data.billingReady}
             />
           </Field>
-          <Field label="Monthly fee (₦)">
+          <Field label="Standard monthly rate (₦)">
             <TextInput
               value={form.monthlyFee}
               onChange={set("monthlyFee")}
               inputMode="decimal"
+              disabled={!data.billingReady}
+            />
+          </Field>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Billing cycle">
+            <select
+              value={form.billingCycle}
+              onChange={(e) => setForm({ ...form, billingCycle: e.target.value as BillingCycle })}
+              disabled={!data.billingReady}
+              className="h-11 w-full rounded-lg border border-border bg-secondary px-3 text-sm outline-none focus:border-accent"
+            >
+              {BILLING_CYCLES.map((cycle) => (
+                <option key={cycle} value={cycle}>
+                  {CYCLE_LABEL[cycle]}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label={`Agreed price ${CYCLE_PER[form.billingCycle]} (₦, optional)`}>
+            <TextInput
+              value={form.cycleAmount}
+              onChange={set("cycleAmount")}
+              inputMode="decimal"
+              placeholder="Leave blank to use rate × months"
               disabled={!data.billingReady}
             />
           </Field>
